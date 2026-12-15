@@ -1,4 +1,4 @@
-TaskFlow Free Tier — Limits and Restrictions
+lets-talk Free Tier — Limits and Restrictions
 
 The free tier allows up to 3 active projects and 5 team members per workspace.
 Storage is limited to 1 GB per workspace.

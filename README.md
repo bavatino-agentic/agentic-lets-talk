@@ -1,5 +1,5 @@
 
-# TaskFlow FAQ Chatbot
+# Let's Talk AI Assistant Chatbot
 **A fully working RAG chatbot — runs locally with one command**
 
 Originally initialized as `genai-communication-data-platform`.
@@ -10,15 +10,15 @@ Originally initialized as `genai-communication-data-platform`.
 
 ```
 
-taskflow_chatbot/
+lets-talk/
 ├── app/
 │   ├── rag_engine.py                   <- RAG pipeline (shared core)
 │   ├── api.py                          <- FastAPI backend
 │   └── chatbot.py                      <- Streamlit chat UI
 ├── dataset/
-│   ├── pricing/                        <- 4 FAQ documents
-│   ├── features/                       <- 4 FAQ documents
-│   └── troubleshooting                 <- 3 FAQ documents
+│   ├── pricing/                        <- 4 support documents
+│   ├── features/                       <- 4 support documents
+│   └── troubleshooting                 <- 3 support documents
 ├── prompts/
 │   └── v1/
 │       ├── system.txt                  <- edit this for your domain
@@ -70,8 +70,6 @@ ollama pull qwen2.5:1.5b
 Open a terminal (in VS Code: Terminal -> New Terminal) and run:
 
 ```bash
-cd genai_taskflow_data_platform
-
 python -m venv .genai_venv                  # py -m venv .genai_venv
 source .genai_venv/bin/activate             # Windows: .genai_venv\Scripts\activate
 ```
@@ -125,7 +123,7 @@ To stop: press Ctrl+C in the terminal.
 The chatbot opens in your browser at <http://localhost:8501>
 
 - Type any question in the chat box
-- Answers are grounded in the FAQ documents
+- Answers are grounded in the support documents
 - Each answer shows the source document and confidence level
 - Suggested questions appear on the home screen
 
@@ -158,10 +156,10 @@ Variable | Purpose
 | What to change | Where |
 |----------------|-------|
 | Your documents | Replace the dataset/ folder with your own .txt files |
-| Chunk size | CHUNK_SIZE in app/rag_engine.py (300 for FAQs, 600 for longer docs) |
+| Chunk size | CHUNK_SIZE in app/rag_engine.py (300 for short support documents, 600 for longer docs) |
 | Product name | product_name= in app/rag_engine.py query() method |
 | Persona + rules | Edit prompts/v1/system.txt |
-| Collection name | "taskflow" in app/rag_engine.py |
+| Collection name | "lets-talk" in app/rag_engine.py |
 
 After changing documents: delete the index_store/chroma_db folder.
 The index will be rebuilt automatically on next launch.

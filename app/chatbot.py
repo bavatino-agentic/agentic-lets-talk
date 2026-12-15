@@ -12,7 +12,7 @@ API_URL = "http://localhost:8000"
 
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title = "TaskFlow Support",
+    page_title = "Let's Talk - AI Assistant will help you",
     page_icon  = "💬",
     layout     = "wide",
 )
@@ -42,7 +42,7 @@ st.markdown("""
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
-    st.markdown("### 🤖 TaskFlow")
+    st.markdown("### 🤖 Let's Talk")
     st.markdown("---")
 
     # Health check
@@ -81,11 +81,11 @@ with st.sidebar:
         st.rerun()
 
     st.markdown("---")
-    st.caption("TaskFlow FAQ Chatbot · 2026 Edition")
+    st.caption("Let's Talk AI Assistant · 2026 Edition")
 
 
 # ── Main area ─────────────────────────────────────────────────────────────────
-st.title("💬 TaskFlow Support Assistant")
+st.title("💬 Let's Talk AI Assistant")
 st.caption("Ask anything about pricing, features, or troubleshooting.")
 
 # ── Initialise session state ──────────────────────────────────────────────────
@@ -148,7 +148,7 @@ def ask_and_render(question: str):
 if not st.session_state.messages and not st.session_state.pending_question:
     with st.chat_message("assistant"):
         st.markdown(
-            "Hi! I'm the TaskFlow support assistant. I can answer questions about "
+            "Hi! I'm the Let's Talk AI Assistant. I can answer questions about "
             "**pricing plans**, **features**, and **troubleshooting**. What would you like to know?"
         )
 
@@ -188,7 +188,7 @@ if st.session_state.pending_question:
     ask_and_render(question)
 
 # ── Chat input (typed questions) ──────────────────────────────────────────────
-if prompt := st.chat_input("Ask a question about TaskFlow..."):
+if prompt := st.chat_input("Ask a question about Let's Talk..."):
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
