@@ -17,7 +17,7 @@ issue_logger = get_issue_logger()
 
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="Organization requests",
+    page_title="Intelligent Assistant",
     page_icon="💬",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -34,7 +34,8 @@ st.markdown("""
         font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
     }
 
-    #MainMenu, footer, header { visibility: hidden; }
+    #MainMenu, footer { visibility: hidden; }
+    header, [data-testid="stHeader"] { background: transparent; }
     .block-container {
         max-width: 620px;
         padding: 0 24px 94px;
@@ -43,38 +44,48 @@ st.markdown("""
 
     [data-testid="stSidebar"] {
         width: var(--sidebar-width) !important;
-        min-width: var(--sidebar-width);
-        position: relative !important;
-        transform: none !important;
-        margin-left: 0 !important;
         background: #ffffff;
         border-right: 1px solid #e9ebf0;
         padding: 0;
+        overflow-x: hidden;
     }
     [data-testid="stSidebar"] > div:first-child {
-        width: var(--sidebar-width);
-        padding: 12px 12px 20px;
+        width: 100%;
+        padding: 8px 12px 20px;
     }
 
     .brand {
-        height: 32px;
+        min-height: 42px;
+        display: flex;
+        flex-direction: column;
+        align-items: flex-start;
+        justify-content: center;
+        margin: 0 42px 12px 2px;
+    }
+    .brand-name {
         display: flex;
         align-items: center;
-        gap: 8px;
-        font-size: 16.8px;
-        font-weight: 600;
-        color: #202124;
-        margin: 0 0 8px 1px;
+        font-size: 25.2px;
+        font-weight: 700;
+        line-height: 1;
+        letter-spacing: 2.8px;
+        color: #17191d;
     }
-    .brand-icon {
-        width: 12px;
-        height: 12px;
-        border: 1.5px solid #1f2329;
-        border-radius: 2px;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        font-size: 7px;
+    .brand-name::after {
+        content: "";
+        width: 5px;
+        height: 5px;
+        margin-left: 5px;
+        border-radius: 50%;
+        background: #6c5ce7;
+    }
+    .brand-subtitle {
+        margin-top: 6px;
+        font-size: 11px;
+        font-weight: 500;
+        line-height: 1;
+        letter-spacing: 0.2px;
+        color: #777c85;
     }
 
     [data-testid="stSidebar"] [data-testid="stTextInput"] input {
@@ -469,7 +480,13 @@ def save_message(message):
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
-    st.markdown('<div class="brand"><span class="brand-icon">▣</span>Organization requests</div>', unsafe_allow_html=True)
+    st.markdown(
+        '<div class="brand" aria-label="BAVATINO Intelligent Assistant">'
+        '<div class="brand-name">BAVATINO</div>'
+        '<div class="brand-subtitle">Intelligent Assistant</div>'
+        '</div>',
+        unsafe_allow_html=True,
+    )
     search = st.text_input("Find a chat", placeholder="⌕  Find a chat", label_visibility="collapsed")
     chats = history_call(chat_history.list_chats)
     st.markdown(
