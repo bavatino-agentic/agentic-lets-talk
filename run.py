@@ -1,7 +1,7 @@
 """
-launch.py — Single entry point
+run.py — Single entry point
 Starts the FastAPI backend and Streamlit frontend together.
-Usage: python launch.py
+Usage: python run.py
 """
 
 import subprocess
@@ -16,17 +16,18 @@ from dotenv import load_dotenv
 # ── Load environment variables from .env ──────────────────────────────────────
 load_dotenv()
 
-# ── Check API key ─────────────────────────────────────────────────────────────
-# if not os.environ.get("DEEPSEEK_API_KEY") and not os.environ.get("GOOGLE_API_KEY") and not os.environ.get("OPENAI_API_KEY"):
-#    print()
-#    print("ERROR: No API key found.")
-#    print()
-#    print("Please create a .env file in this folder with your key:")
-#    print("  GOOGLE_API_KEY=your_key_here")
-#    print()
-#    print("Get a free DeepSeek key at: https://platform.deepseek.com")
-#    print()
-#    sys.exit(1)
+# ── Check LLM configuration ───────────────────────────────────────────────────
+llm_base_url = os.environ.get("LLM_API_BASE_URL")
+llm_model = os.environ.get("LLM_MODEL")
+if not llm_base_url or not llm_model:
+    print()
+    print("ERROR: LLM API configuration is incomplete.")
+    print()
+    print("Set LLM_API_BASE_URL and LLM_MODEL in .env:")
+    print("  LLM_API_BASE_URL=https://your-provider.example/v1")
+    print("  LLM_API_KEY=your_api_key_here")
+    print("  LLM_MODEL=your-model-name")
+    sys.exit(1)
 
 # ── Configuration ─────────────────────────────────────────────────────────────
 API_PORT       = 8000

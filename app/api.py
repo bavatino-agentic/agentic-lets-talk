@@ -2,7 +2,7 @@
 """
 api.py — FastAPI backend
 Serves the RAG pipeline over HTTP.
-Run with: python launch.py  (or directly: uvicorn app.api:app --port 8000)
+Run with: python run.py  (or directly: uvicorn app.api:app --port 8000)
 """
 
 import time, json, datetime
@@ -60,17 +60,17 @@ def query(req: QueryRequest):
     except APIConnectionError as e:
         raise HTTPException(
             status_code=503,
-            detail="Ollama is unavailable. Start Ollama and ensure the configured model is installed.",
+            detail="The configured LLM API is unavailable. Check LLM_API_BASE_URL and network connectivity.",
         ) from e
     except APIStatusError as e:
         if e.status_code == 404:
             raise HTTPException(
                 status_code=503,
-                detail=f"Ollama model '{engine.model}' is not installed. Run: ollama pull {engine.model}",
+                detail=f"LLM model '{engine.model}' was not found.",
             ) from e
         raise HTTPException(
             status_code=502,
-            detail=f"Ollama request failed: {e.message}",
+            detail=f"LLM API request failed: {e.message}",
         ) from e
     except Exception as e:
         raise HTTPException(status_code=500, detail=str(e))

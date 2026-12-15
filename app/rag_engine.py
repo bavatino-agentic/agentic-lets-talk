@@ -7,11 +7,14 @@ Builds the index once, persists it to disk, loads instantly on subsequent runs.
 import os, glob, re, json, pickle, hashlib
 from pathlib import Path
 from openai import OpenAI
+from dotenv import load_dotenv
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 from sentence_transformers import SentenceTransformer, CrossEncoder
 import chromadb
 from chromadb.config import Settings
 import re
+
+load_dotenv()
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
 BASE_DIR    = Path(__file__).parent.parent
@@ -37,40 +40,27 @@ MAX_TOKENS     = 500
 
 
 # ── LLM client (set via .env) ─────────────────────────────────────────────────
-# def get_llm_client():
-    
-#     return OpenAI(
-#        base_url="http://localhost:11434/v1",
-#        api_key="ollama"
-#     )
-#     api_key  = os.environ.get("DEEPSEEK_API_KEY") or os.environ.get("OPENAI_API_KEY")
-#     base_url = "https://api.deepseek.com" if os.environ.get("DEEPSEEK_API_KEY") else None
-
-#    api_key = os.environ.get("GOOGLE_API_KEY")
-#    base_url = "https://generativelanguage.googleapis.com/v1beta/openai/" if os.environ.get("GOOGLE_API_KEY") else None
-
-#    if not api_key:
-#        raise EnvironmentError(
-#            "No API key found. Set DEEPSEEK_API_KEY or OPENAI_API_KEY in your .env file."
-#        )
-#     kwargs = {"api_key": api_key}
-#     if base_url:
-#        kwargs["base_url"] = base_url
-#     return OpenAI(**kwargs)
-
 def get_llm_client():
+    base_url = os.environ.get("LLM_API_BASE_URL")
+    api_key = os.environ.get("LLM_API_KEY")
+
+    if not base_url:
+        raise EnvironmentError(
+            "No LLM API base URL found. Set LLM_API_BASE_URL in your .env file."
+        )
+
     return OpenAI(
-        base_url=os.environ.get("OLLAMA_BASE_URL", "http://localhost:11434/v1"),
-        api_key="ollama"
+        base_url=base_url,
+        api_key=api_key or "not-required",
     )
 
 def get_model_name():
-    # if os.environ.get("DEEPSEEK_API_KEY"):
-    #     return "deepseek-chat"
-    # if os.environ.get("GOOGLE_API_KEY"):
-        return os.environ.get("OLLAMA_MODEL", "qwen2.5:1.5b")
-    #     return "gemini-2.5-flash"
-    # return os.environ.get("OPENAI_MODEL", "qwen2.5:1.5b")
+    model = os.environ.get("LLM_MODEL")
+    if not model:
+        raise EnvironmentError(
+            "No LLM model configured. Set LLM_MODEL in your .env file."
+        )
+    return model
 
 
 # ── Dataset checksum — detect if files changed ────────────────────────────────
