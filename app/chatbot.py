@@ -12,7 +12,7 @@ API_URL = "http://localhost:8000"
 
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title = "Let's Talk - Support Assistant will help you",
+    page_title = "Let's Talk - AI Assistant will help you",
     page_icon  = "💬",
     layout     = "wide",
 )
@@ -85,7 +85,7 @@ with st.sidebar:
 
 
 # ── Main area ─────────────────────────────────────────────────────────────────
-st.title("💬 Let's Talk Support Assistant")
+st.title("💬 Let's Talk AI Assistant")
 st.caption("Ask anything about pricing, features, or troubleshooting.")
 
 # ── Initialise session state ──────────────────────────────────────────────────
@@ -148,7 +148,7 @@ def ask_and_render(question: str):
 if not st.session_state.messages and not st.session_state.pending_question:
     with st.chat_message("assistant"):
         st.markdown(
-            "Hi! I'm the lets-talk support assistant. I can answer questions about "
+            "Hi! I'm the Let's Talk AI Assistant. I can answer questions about "
             "**pricing plans**, **features**, and **troubleshooting**. What would you like to know?"
         )
 
