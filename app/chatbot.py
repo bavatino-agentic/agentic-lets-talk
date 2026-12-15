@@ -4,8 +4,12 @@ Full chat UI with message history, source display, and confidence indicator.
 Run with: streamlit run app/chatbot.py
 """
 
+import sqlite3
+from datetime import datetime
+
 import streamlit as st
 import requests
+from app import chat_history
 from app.issue_logging import get_issue_logger
 
 API_URL = "http://localhost:8000"
@@ -131,7 +135,7 @@ st.markdown("""
         line-height: 19.2px;
         color: #9ba0a8;
     }
-    [data-testid="stSidebar"] [data-testid="stButton"] button {
+    [data-testid="stSidebar"] .st-key-new_chat button {
         position: fixed;
         left: 6px;
         bottom: 20px;
@@ -266,9 +270,21 @@ st.markdown("""
         background: #fafafa;
         color: #202124;
     }
-    [data-testid="stSidebar"] [data-testid="stButton"] button p,
+    [data-testid="stSidebar"] .stButton button p,
     div[data-testid="stColumn"] .stButton button p {
         font-size: inherit;
+    }
+    [data-testid="stSidebar"] [class*="st-key-history_"] button {
+        justify-content: flex-start;
+        text-align: left;
+        border: 0;
+        border-radius: 7px;
+        color: #202328;
+        background: transparent;
+        padding: 8px;
+    }
+    [data-testid="stSidebar"] [class*="st-key-history_"] [data-testid="stBaseButton-primary"] {
+        background: #edf0f8;
     }
 
     .suggestion-heading {
@@ -415,33 +431,76 @@ st.markdown("""
 """, unsafe_allow_html=True)
 
 
+def history_call(action, *args):
+    try:
+        return action(*args)
+    except (sqlite3.Error, OSError, ValueError) as e:
+        issue_logger.error("Chat history operation failed: %s", type(e).__name__)
+        st.error("Unable to access chat history. Check that the data folder is writable.")
+        st.stop()
+
+
+history_call(chat_history.initialize)
+if "messages" not in st.session_state:
+    st.session_state.messages = []
+if "pending_question" not in st.session_state:
+    st.session_state.pending_question = None
+if "chat_error" not in st.session_state:
+    st.session_state.chat_error = None
+if "current_chat_id" not in st.session_state:
+    st.session_state.current_chat_id = None
+    if any(message["role"] == "user" for message in st.session_state.messages):
+        st.session_state.current_chat_id = history_call(
+            chat_history.create_chat, st.session_state.messages
+        )
+if st.session_state.current_chat_id:
+    st.session_state.messages = history_call(
+        chat_history.load_messages, st.session_state.current_chat_id
+    )
+
+
+def save_message(message):
+    if st.session_state.current_chat_id is None:
+        st.session_state.current_chat_id = history_call(chat_history.create_chat, [message])
+    else:
+        history_call(chat_history.append_message, st.session_state.current_chat_id, message)
+    st.session_state.messages.append(message)
+
+
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown('<div class="brand"><span class="brand-icon">▣</span>Organization requests</div>', unsafe_allow_html=True)
-    st.text_input("Find a chat", placeholder="⌕  Find a chat", label_visibility="collapsed")
-    st.markdown("""
-    <div class="chat-list-heading"><span>My chats (3)</span><span>≡</span></div>
-    <div class="chat-list">
-        <div class="chat-row active"><span class="chat-row-icon">▣</span><span class="chat-row-text"><strong>how to see calendars</strong><small>6 days ago</small></span></div>
-        <div class="chat-row"><span class="chat-row-icon">▣</span><span class="chat-row-text"><strong>What are the steps to set up or...</strong><small>Dec 6th, 2025</small></span></div>
-        <div class="chat-row"><span class="chat-row-icon">▣</span><span class="chat-row-text"><strong>Alex</strong><small>Dec 6th, 2025</small></span></div>
-    </div>
-    """, unsafe_allow_html=True)
+    search = st.text_input("Find a chat", placeholder="⌕  Find a chat", label_visibility="collapsed")
+    chats = history_call(chat_history.list_chats)
+    st.markdown(
+        f'<div class="chat-list-heading"><span>My chats ({len(chats)})</span></div>',
+        unsafe_allow_html=True,
+    )
+    matching_chats = [chat for chat in chats if search.casefold() in chat["title"].casefold()]
+    if not matching_chats:
+        st.caption("No matching chats." if search else "No chats yet.")
+    for chat in matching_chats:
+        updated = datetime.fromisoformat(chat["updated_at"]).astimezone().strftime("%b %d, %Y")
+        if st.button(
+            f'{chat["title"]}  \n{updated}',
+            key=f'history_{chat["id"]}',
+            type="primary" if chat["id"] == st.session_state.current_chat_id else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state.current_chat_id = chat["id"]
+            st.session_state.pending_question = None
+            st.session_state.chat_error = None
+            st.rerun()
     if st.button("+  New chat", use_container_width=True, key="new_chat"):
         st.session_state.messages = []
+        st.session_state.current_chat_id = None
         st.session_state.pending_question = None
+        st.session_state.chat_error = None
         st.rerun()
 
 
 # ── Main area ─────────────────────────────────────────────────────────────────
 category_param = None
-
-# ── Initialise session state ──────────────────────────────────────────────────
-if "messages" not in st.session_state:
-    st.session_state.messages = []
-if "pending_question" not in st.session_state:
-    st.session_state.pending_question = None
-
 
 # ── Helper: call the API and render the response ──────────────────────────────
 def ask_and_render(question: str):
@@ -463,7 +522,7 @@ def ask_and_render(question: str):
                 ok = data["ok"]
             except requests.exceptions.ConnectionError:
                 issue_logger.error("Chatbot could not connect to the API")
-                st.error("Cannot reach the API. Make sure `python run.py` is running.")
+                st.session_state.chat_error = "Cannot reach the API. Make sure `python run.py` is running."
                 return
             except requests.exceptions.HTTPError as e:
                 issue_logger.error("Chatbot API request returned HTTP %s", e.response.status_code)
@@ -471,11 +530,11 @@ def ask_and_render(question: str):
                     detail = e.response.json().get("detail")
                 except (ValueError, AttributeError):
                     detail = None
-                st.error(f"Error: {detail or e}")
+                st.session_state.chat_error = f"Error: {detail or e}"
                 return
             except Exception as e:
                 issue_logger.error("Chatbot request failed: %s", type(e).__name__)
-                st.error(f"Error: {e}")
+                st.session_state.chat_error = f"Error: {e}"
                 return
 
         st.markdown(answer)
@@ -494,7 +553,7 @@ def ask_and_render(question: str):
             unsafe_allow_html=True,
         )
 
-    st.session_state.messages.append({
+    save_message({
         "role":    "assistant",
         "content": answer,
         "meta":    {"sources": sources, "confidence": conf, "latency_ms": lat, "ok": ok},
@@ -531,24 +590,32 @@ for msg in st.session_state.messages:
                 unsafe_allow_html=True,
             )
 
+if st.session_state.chat_error:
+    with st.chat_message("assistant"):
+        st.error(st.session_state.chat_error)
+
 # ── Process pending question (from suggestion buttons) ────────────────────────
 if st.session_state.pending_question:
     question = st.session_state.pending_question
     st.session_state.pending_question = None          # clear before rendering
 
     
-    st.session_state.messages.append({"role": "user", "content": question})
+    st.session_state.chat_error = None
+    save_message({"role": "user", "content": question})
 
     with st.chat_message("user"):
         st.markdown(question)
     ask_and_render(question)
+    st.rerun()
 
 # ── Chat input (typed questions) ──────────────────────────────────────────────
 if prompt := st.chat_input("Ask Agent anything"):
-    st.session_state.messages.append({"role": "user", "content": prompt})
+    st.session_state.chat_error = None
+    save_message({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
     ask_and_render(prompt)
+    st.rerun()
 
 st.markdown(
     '<div class="app-footer">Agents can make mistakes. Please review carefully.</div>',

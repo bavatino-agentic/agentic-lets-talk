@@ -4,6 +4,10 @@ __pycache__/
 *.pyc
 *.jsonl
 /issue.log
+/data/chat_history.sqlite3
+/data/chat_history.sqlite3-journal
+/data/chat_history.sqlite3-wal
+/data/chat_history.sqlite3-shm
 .ipynb_checkpoints/
 venv/
 .venv/

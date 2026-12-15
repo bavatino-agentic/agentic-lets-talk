@@ -10,7 +10,7 @@ from fastapi.testclient import TestClient
 from openai import NotFoundError
 from streamlit.testing.v1 import AppTest
 
-from app import issue_logging
+from app import chat_history, issue_logging
 
 
 class IssueLoggingTests(unittest.TestCase):
@@ -20,6 +20,10 @@ class IssueLoggingTests(unittest.TestCase):
         cls.log_path = Path(cls.temp_dir.name) / "issue.log"
         cls.path_patch = patch.object(issue_logging, "ISSUE_LOG_PATH", cls.log_path)
         cls.path_patch.start()
+        cls.history_patch = patch.object(
+            chat_history, "DATABASE_PATH", Path(cls.temp_dir.name) / "chat_history.sqlite3"
+        )
+        cls.history_patch.start()
         cls.logger = logging.getLogger("lets_talk.issues")
         for handler in cls.logger.handlers[:]:
             cls.logger.removeHandler(handler)
@@ -33,6 +37,7 @@ class IssueLoggingTests(unittest.TestCase):
             cls.logger.removeHandler(handler)
             handler.close()
         cls.path_patch.stop()
+        cls.history_patch.stop()
         cls.temp_dir.cleanup()
 
     def test_api_logs_provider_failure_without_request_content(self):

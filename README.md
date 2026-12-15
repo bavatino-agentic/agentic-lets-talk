@@ -174,6 +174,9 @@ The chatbot opens in your browser at <http://localhost:8501>
 - Answers are grounded in the support documents
 - Each answer shows the source document and confidence level
 - Suggested questions appear on the home screen
+- Chat history is saved locally in plaintext in `data/chat_history.sqlite3`,
+  shared by all users of this app instance, and excluded from Git. Use the
+  sidebar to search or reopen a chat; **New chat** starts a separate conversation.
 
 Try these:
 
