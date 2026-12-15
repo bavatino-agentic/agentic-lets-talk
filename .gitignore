@@ -1,0 +1,9 @@
+.env
+index_store/
+__pycache__/
+*.pyc
+*.jsonl
+.ipynb_checkpoints/
+venv/
+.venv/
+genai_env/
