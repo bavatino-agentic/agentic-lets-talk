@@ -10,8 +10,8 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from app.backend.rag_engine import get_engine
-from app.issue_logging import get_issue_logger
+from app.core.issue_logging import get_issue_logger
+from app.core.rag_engine import get_engine
 from openai import APIConnectionError, APIStatusError
 from typing import Optional
 

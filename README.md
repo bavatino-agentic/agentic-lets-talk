@@ -16,9 +16,10 @@ lets-talk/
 │   │   └── chatbot.py                  <- Streamlit chat UI
 │   ├── backend/
 │   │   ├── api.py                      <- FastAPI backend
-│   │   └── rag_engine.py               <- RAG pipeline
-│   ├── chat_history.py                 <- Persistent chat storage
-│   └── issue_logging.py                <- Shared runtime logging
+│   │   └── chat_history.py             <- Persistent chat storage
+│   └── core/
+│       ├── rag_engine.py               <- RAG pipeline
+│       └── issue_logging.py            <- Shared runtime logging
 ├── data/
 │   ├── dataset/
 │   │   ├── pricing/
@@ -211,10 +212,10 @@ Variable | Purpose
 | What to change | Where |
 |----------------|-------|
 | Your documents | Replace the data/dataset/ folder with your own .txt files |
-| Chunk size | CHUNK_SIZE in app/backend/rag_engine.py (300 for short support documents, 600 for longer docs) |
-| Product name | product_name= in app/backend/rag_engine.py query() method |
+| Chunk size | CHUNK_SIZE in app/core/rag_engine.py (300 for short support documents, 600 for longer docs) |
+| Product name | product_name= in app/core/rag_engine.py query() method |
 | Persona + rules | Edit data/prompts/v1/system.txt |
-| Collection name | "lets-talk" in app/backend/rag_engine.py |
+| Collection name | "lets-talk" in app/core/rag_engine.py |
 
 After changing documents: delete the data/index_store/chroma_db folder.
 The index will be rebuilt automatically on next launch.

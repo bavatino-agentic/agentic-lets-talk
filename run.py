@@ -12,7 +12,7 @@ import threading
 import webbrowser
 from pathlib import Path
 from dotenv import load_dotenv
-from app.issue_logging import get_issue_logger
+from app.core.issue_logging import get_issue_logger
 
 issue_logger = get_issue_logger()
 

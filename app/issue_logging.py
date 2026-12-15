@@ -1,23 +1,7 @@
-"""Shared, privacy-conscious runtime issue logging."""
+"""Compatibility entry point for shared runtime logging."""
 
-import logging
-import threading
-from pathlib import Path
+import sys
 
+from app.core import issue_logging as core_issue_logging
 
-ISSUE_LOG_PATH = Path(__file__).resolve().parent.parent / "issue.log"
-_handler_lock = threading.Lock()
-
-
-def get_issue_logger():
-    logger = logging.getLogger("lets_talk.issues")
-    with _handler_lock:
-        if not logger.handlers:
-            handler = logging.FileHandler(ISSUE_LOG_PATH, encoding="utf-8")
-            handler.setFormatter(
-                logging.Formatter("%(asctime)s %(levelname)s [%(process)d] %(message)s")
-            )
-            logger.addHandler(handler)
-            logger.setLevel(logging.ERROR)
-            logger.propagate = False
-    return logger
+sys.modules[__name__] = core_issue_logging

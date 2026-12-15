@@ -9,8 +9,8 @@ from datetime import datetime
 
 import streamlit as st
 import requests
-from app import chat_history
-from app.issue_logging import get_issue_logger
+from app.backend import chat_history
+from app.core.issue_logging import get_issue_logger
 
 API_URL = "http://localhost:8000"
 issue_logger = get_issue_logger()

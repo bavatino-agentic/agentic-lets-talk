@@ -1,6 +1,6 @@
 """
 rag_engine.py — Core RAG pipeline
-Shared by the FastAPI backend and Streamlit frontend.
+Reusable core pipeline shared by application entry points.
 Builds the index once, persists it to disk, loads instantly on subsequent runs.
 """
 

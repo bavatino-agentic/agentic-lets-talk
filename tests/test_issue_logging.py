@@ -10,7 +10,8 @@ from fastapi.testclient import TestClient
 from openai import NotFoundError
 from streamlit.testing.v1 import AppTest
 
-from app import chat_history, issue_logging
+from app.backend import chat_history
+from app.core import issue_logging
 
 
 class IssueLoggingTests(unittest.TestCase):
