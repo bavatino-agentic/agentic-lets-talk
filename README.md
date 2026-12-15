@@ -15,16 +15,17 @@ lets-talk/
 │   ├── rag_engine.py                   <- RAG pipeline (shared core)
 │   ├── api.py                          <- FastAPI backend
 │   └── chatbot.py                      <- Streamlit chat UI
-├── dataset/
-│   ├── pricing/                        <- 4 support documents
-│   ├── features/                       <- 4 support documents
-│   └── troubleshooting                 <- 3 support documents
-├── prompts/
-│   └── v1/
-│       ├── system.txt                  <- edit this for your domain
-│       └── user_template.txt
-├── notebooks/                          <- step-by-step teaching notebooks (Videos 03-11)
-├── index_store/                        <- auto-created, stores the built index
+├── data/
+│   ├── dataset/
+│   │   ├── pricing/
+│   │   ├── features/
+│   │   └── troubleshooting/
+│   ├── prompts/
+│   │   └── v1/
+│   │       ├── system.txt
+│   │       └── user_template.txt
+│   └── index_store/                    <- auto-created, stores the built index
+├── notebooks/                          <- step-by-step teaching notebooks (01-09)
 ├── run.py                              <- START HERE — runs everything
 ├── requirements.txt
 └── .env.example
@@ -155,13 +156,13 @@ Variable | Purpose
 
 | What to change | Where |
 |----------------|-------|
-| Your documents | Replace the dataset/ folder with your own .txt files |
+| Your documents | Replace the data/dataset/ folder with your own .txt files |
 | Chunk size | CHUNK_SIZE in app/rag_engine.py (300 for short support documents, 600 for longer docs) |
 | Product name | product_name= in app/rag_engine.py query() method |
-| Persona + rules | Edit prompts/v1/system.txt |
+| Persona + rules | Edit data/prompts/v1/system.txt |
 | Collection name | "lets-talk" in app/rag_engine.py |
 
-After changing documents: delete the index_store/chroma_db folder.
+After changing documents: delete the data/index_store/chroma_db folder.
 The index will be rebuilt automatically on next launch.
 
 ---
@@ -175,7 +176,7 @@ ModuleNotFoundError             | Run pip install -r requirements.txt
 No API key found error          | Check .env exists and key has no extra spaces
 Browser does not open           | Go to <http://localhost:8501> manually
 Port already in use             | Restart machine, or change ports in run.py
-Index builds every time         | Do not delete index_store/ between runs
+Index builds every time         | Do not delete data/index_store/ between runs
 Slow first startup              | Normal — embedding ~30 docs takes ~30 seconds once
 
 ---

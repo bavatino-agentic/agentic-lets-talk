@@ -1,5 +1,5 @@
 .env
-index_store/
+data/index_store/
 __pycache__/
 *.pyc
 *.jsonl
