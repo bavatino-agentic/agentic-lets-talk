@@ -6,22 +6,393 @@ Run with: streamlit run app/chatbot.py
 
 import streamlit as st
 import requests
-import time
+from app.issue_logging import get_issue_logger
 
 API_URL = "http://localhost:8000"
+issue_logger = get_issue_logger()
 
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title = "Let's Talk - AI Assistant will help you",
-    page_icon  = "💬",
-    layout     = "wide",
+    page_title="Organization requests",
+    page_icon="💬",
+    layout="wide",
+    initial_sidebar_state="expanded",
 )
 
 # ── Custom CSS ────────────────────────────────────────────────────────────────
 st.markdown("""
 <style>
-    .main { background-color: #f8f9fa; }
-    .stChatMessage { border-radius: 12px; margin-bottom: 8px; }
+    @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+
+    :root { --sidebar-width: 288px; }
+
+    html, body, [class*="css"] {
+        font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    #MainMenu, footer, header { visibility: hidden; }
+    .block-container {
+        max-width: 620px;
+        padding: 0 24px 94px;
+        margin: 0 auto;
+    }
+
+    [data-testid="stSidebar"] {
+        width: var(--sidebar-width) !important;
+        min-width: var(--sidebar-width);
+        position: relative !important;
+        transform: none !important;
+        margin-left: 0 !important;
+        background: #ffffff;
+        border-right: 1px solid #e9ebf0;
+        padding: 0;
+    }
+    [data-testid="stSidebar"] > div:first-child {
+        width: var(--sidebar-width);
+        padding: 12px 12px 20px;
+    }
+
+    .brand {
+        height: 32px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 16.8px;
+        font-weight: 600;
+        color: #202124;
+        margin: 0 0 8px 1px;
+    }
+    .brand-icon {
+        width: 12px;
+        height: 12px;
+        border: 1.5px solid #1f2329;
+        border-radius: 2px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 7px;
+    }
+
+    [data-testid="stSidebar"] [data-testid="stTextInput"] input {
+        height: 36px;
+        min-height: 36px;
+        border: 1px solid #dfe2e7;
+        border-radius: 16px;
+        font-size: 16.8px;
+        color: #777c85;
+    }
+    .chat-list-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin: 14px 2px 6px;
+        color: #777c85;
+        font-size: 15.6px;
+        font-weight: 600;
+    }
+    .chat-list {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    .chat-row {
+        min-height: 58px;
+        display: flex;
+        align-items: flex-start;
+        gap: 8px;
+        padding: 9px 8px 7px;
+        border-radius: 7px;
+        color: #30343a;
+    }
+    .chat-row.active { background: #edf0f8; }
+    .chat-row-icon {
+        width: 20px;
+        height: 20px;
+        border-radius: 50%;
+        background: #dfe5ff;
+        color: #4c63c7;
+        display: grid;
+        place-items: center;
+        font-size: 8px;
+        flex: 0 0 auto;
+    }
+    .chat-row-text { min-width: 0; display: flex; flex-direction: column; }
+    .chat-row-text strong {
+        max-width: 100%;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+        font-size: 15.6px;
+        line-height: 21.6px;
+        color: #202328;
+    }
+    .chat-row-text small {
+        font-size: 14.4px;
+        line-height: 19.2px;
+        color: #9ba0a8;
+    }
+    [data-testid="stSidebar"] [data-testid="stButton"] button {
+        position: fixed;
+        left: 6px;
+        bottom: 20px;
+        width: calc(var(--sidebar-width) - 12px);
+        height: 40px;
+        min-height: 40px;
+        border: 0;
+        border-radius: 7px;
+        background: #17191d;
+        color: #ffffff;
+        font-size: 16.8px;
+    }
+
+    [data-testid="stSidebar"] .nav-wrap {
+        display: flex;
+        flex-direction: column;
+        gap: 2px;
+    }
+    [data-testid="stSidebar"] .nav-item {
+        display: flex;
+        align-items: center;
+        height: 49px;
+        padding: 0 14px;
+        border-radius: 18px;
+        color: #777d87;
+        font-size: 17px;
+        text-decoration: none;
+    }
+    [data-testid="stSidebar"] .nav-item.active {
+        background: #edf0f4;
+        color: #202124;
+        font-weight: 500;
+    }
+    [data-testid="stSidebar"] .nav-icon {
+        width: 24px;
+        margin-right: 15px;
+        text-align: center;
+        font-size: 18px;
+    }
+    [data-testid="stSidebar"] .nav-divider {
+        height: 1px;
+        background: #e4e6ea;
+        margin: 18px 0 18px;
+    }
+    [data-testid="stSidebar"] .sidebar-footer {
+        position: fixed;
+        left: 29px;
+        bottom: 25px;
+        display: flex;
+        gap: 24px;
+        color: #747985;
+        font-size: 16px;
+    }
+    [data-testid="stSidebar"] .profile-badge {
+        position: fixed;
+        left: 244px;
+        bottom: 20px;
+        width: 32px;
+        height: 32px;
+        border-radius: 50%;
+        background: #5b55d9;
+        color: white;
+        display: grid;
+        place-items: center;
+        font-weight: 700;
+        font-size: 13px;
+    }
+
+    .main-header {
+        position: absolute;
+        top: 300px;
+        left: 50%;
+        transform: translateX(-50%);
+        width: 620px;
+        text-align: center;
+        margin: 0;
+        font-size: 33.6px;
+        line-height: 1.12;
+        font-weight: 600;
+        letter-spacing: -0.4px;
+        color: #1d1e20;
+    }
+    .main-subtitle {
+        display: block;
+        margin-top: 14px;
+        font-size: 16.8px;
+        line-height: 1.5;
+        font-weight: 400;
+        color: #9ba0a8;
+    }
+
+    .quick-grid {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+        margin: 12px 0 26px;
+    }
+    .quick-action,
+    .suggestion-card {
+        height: 68px;
+        border: 1px solid #edf0f3;
+        border-radius: 9px;
+        background: #fbfbfc;
+        box-shadow: 0 1px 2px rgba(20, 25, 35, 0.02);
+        display: flex;
+        align-items: center;
+        padding: 0 18px;
+        color: #202124;
+        font-size: 16px;
+        font-weight: 500;
+    }
+    .quick-action .quick-icon {
+        width: 24px;
+        font-size: 21px;
+        margin-right: 12px;
+    }
+
+    div[data-testid="stColumn"] .stButton button {
+        min-height: 36px;
+        border: 0;
+        border-radius: 5px;
+        background: transparent;
+        color: #202124;
+        font-size: 16.8px;
+        font-weight: 400;
+        text-align: left;
+        padding: 2px 8px;
+        box-shadow: none;
+    }
+    div[data-testid="stColumn"] .stButton button:hover {
+        border-color: #d8dbe2;
+        background: #fafafa;
+        color: #202124;
+    }
+    [data-testid="stSidebar"] [data-testid="stButton"] button p,
+    div[data-testid="stColumn"] .stButton button p {
+        font-size: inherit;
+    }
+
+    .suggestion-heading {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        color: #9aa0aa;
+        font-size: 15px;
+        margin: 2px 0 10px;
+    }
+
+    .suggestion-card {
+        height: 66px;
+        display: block;
+        padding: 11px 14px;
+    }
+    .suggestion-card strong {
+        display: block;
+        font-size: 15px;
+        line-height: 20px;
+        color: #202124;
+    }
+    .suggestion-card span {
+        display: block;
+        margin-top: 3px;
+        color: #a2a6af;
+        font-size: 13px;
+    }
+
+    [data-testid="stChatInput"] {
+        position: fixed;
+        left: calc(var(--sidebar-width) + (100vw - var(--sidebar-width) - 620px) / 2);
+        bottom: 87px;
+        width: 620px;
+        max-width: 620px;
+        margin: 0 auto;
+        border: 1px solid #7d84d8;
+        border-radius: 18px;
+        background: #fff;
+        box-shadow: none;
+        padding: 4px 8px;
+    }
+    [data-testid="stChatInput"] textarea {
+        font-size: 19.2px;
+        min-height: 36px;
+    }
+    [data-testid="stChatInput"] textarea::placeholder {
+        color: #b6bbc4;
+    }
+
+    .app-footer {
+        position: fixed;
+        left: calc(var(--sidebar-width) + (100vw - var(--sidebar-width) - 620px) / 2);
+        bottom: 56px;
+        width: 620px;
+        text-align: center;
+        color: #6b7078;
+        font-size: 15.6px;
+        z-index: 100;
+        pointer-events: none;
+    }
+
+    .block-container [data-testid="stColumn"] {
+        position: fixed;
+        left: calc(var(--sidebar-width) + (100vw - var(--sidebar-width) - 620px) / 2);
+        bottom: 205px;
+        width: 620px;
+    }
+    .block-container [data-testid="stColumn"] [data-testid="stButton"] {
+        width: 100%;
+    }
+
+    .composer-tools {
+        position: fixed;
+        left: calc(288px + ((100vw - 288px - 900px) / 2));
+        right: calc((100vw - 288px - 900px) / 2);
+        bottom: 112px;
+        max-width: 900px;
+        height: 72px;
+        z-index: 100;
+        background: #ffffff;
+        border-radius: 10px;
+    }
+    .add-skills {
+        height: 32px;
+        color: #696e78;
+        font-size: 14px;
+        padding: 4px 0 10px 0;
+    }
+    .tool-row {
+        height: 40px;
+        display: flex;
+        align-items: center;
+        gap: 20px;
+        color: #30343b;
+        font-size: 17px;
+    }
+    .tool-row .purple-tool {
+        color: #6557ed;
+        margin-right: 4px;
+    }
+    .tool-row .right-tools {
+        margin-left: auto;
+        display: flex;
+        gap: 18px;
+    }
+
+    [data-testid="stChatMessage"] {
+        background: transparent;
+        border: 0;
+    }
+    [data-testid="stChatMessage"] [data-testid="stChatMessageContent"] {
+        border-radius: 12px;
+        background: #f7f8fa;
+        border: 1px solid #edf0f3;
+    }
+    [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] {
+        font-size: 19.2px;
+    }
+    [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] p,
+    [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] li {
+        font-size: inherit;
+    }
+
     .source-tag {
         display: inline-block;
         background: #e8f4fd;
@@ -34,59 +405,36 @@ st.markdown("""
     }
     .confidence-high { color: #1e8c3a; font-weight: 600; }
     .confidence-low  { color: #c0392b; font-weight: 600; }
-    .status-dot-green { color: #27ae60; }
-    .status-dot-red   { color: #e74c3c; }
+
+    @media (max-width: 900px) {
+        :root { --sidebar-width: 264px; }
+        .block-container { padding: 30px 18px 20px; }
+        .quick-grid { grid-template-columns: 1fr; }
+    }
 </style>
 """, unsafe_allow_html=True)
 
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
-    st.markdown("### 🤖 Let's Talk")
-    st.markdown("---")
-
-    # Health check
-    try:
-        health = requests.get(f"{API_URL}/health", timeout=3).json()
-        st.markdown("🟢 **API Connected**")
-        st.caption(f"Model: `{health['model']}`")
-        st.caption(f"Docs indexed: {health['chunks_indexed']}")
-    except Exception:
-        st.markdown("🔴 **API Offline**")
-        st.caption("Start the server with: `python run.py`")
-        st.stop()
-
-    st.markdown("---")
-
-    # Category filter
-    st.markdown("**Filter by topic**")
-    category = st.radio(
-        label     = "Category",
-        options   = ["All topics", "Pricing", "Features", "Troubleshooting"],
-        index     = 0,
-        label_visibility = "collapsed",
-    )
-    category_param = None if category == "All topics" else category.lower()
-
-    st.markdown("---")
-
-    # Stats
-    if "messages" in st.session_state and len(st.session_state.messages) > 1:
-        user_msgs = [m for m in st.session_state.messages if m["role"] == "user"]
-        st.metric("Questions asked", len(user_msgs))
-
-    # Clear chat
-    if st.button("Clear chat", use_container_width=True):
+    st.markdown('<div class="brand"><span class="brand-icon">▣</span>Organization requests</div>', unsafe_allow_html=True)
+    st.text_input("Find a chat", placeholder="⌕  Find a chat", label_visibility="collapsed")
+    st.markdown("""
+    <div class="chat-list-heading"><span>My chats (3)</span><span>≡</span></div>
+    <div class="chat-list">
+        <div class="chat-row active"><span class="chat-row-icon">▣</span><span class="chat-row-text"><strong>how to see calendars</strong><small>6 days ago</small></span></div>
+        <div class="chat-row"><span class="chat-row-icon">▣</span><span class="chat-row-text"><strong>What are the steps to set up or...</strong><small>Dec 6th, 2025</small></span></div>
+        <div class="chat-row"><span class="chat-row-icon">▣</span><span class="chat-row-text"><strong>Alex</strong><small>Dec 6th, 2025</small></span></div>
+    </div>
+    """, unsafe_allow_html=True)
+    if st.button("+  New chat", use_container_width=True, key="new_chat"):
         st.session_state.messages = []
+        st.session_state.pending_question = None
         st.rerun()
-
-    st.markdown("---")
-    st.caption("Let's Talk AI Assistant · 2026 Edition")
 
 
 # ── Main area ─────────────────────────────────────────────────────────────────
-st.title("💬 Let's Talk AI Assistant")
-st.caption("Ask anything about pricing, features, or troubleshooting.")
+category_param = None
 
 # ── Initialise session state ──────────────────────────────────────────────────
 if "messages" not in st.session_state:
@@ -108,18 +456,27 @@ def ask_and_render(question: str):
                 )
                 resp.raise_for_status()
                 data = resp.json()
+                answer = data["answer"]
+                sources = data["sources"]
+                conf = data["confidence"]
+                lat = data["latency_ms"]
+                ok = data["ok"]
             except requests.exceptions.ConnectionError:
+                issue_logger.error("Chatbot could not connect to the API")
                 st.error("Cannot reach the API. Make sure `python run.py` is running.")
                 return
+            except requests.exceptions.HTTPError as e:
+                issue_logger.error("Chatbot API request returned HTTP %s", e.response.status_code)
+                try:
+                    detail = e.response.json().get("detail")
+                except (ValueError, AttributeError):
+                    detail = None
+                st.error(f"Error: {detail or e}")
+                return
             except Exception as e:
+                issue_logger.error("Chatbot request failed: %s", type(e).__name__)
                 st.error(f"Error: {e}")
                 return
-
-        answer  = data["answer"]
-        sources = data["sources"]
-        conf    = data["confidence"]
-        lat     = data["latency_ms"]
-        ok      = data["ok"]
 
         st.markdown(answer)
 
@@ -146,11 +503,10 @@ def ask_and_render(question: str):
 
 # ── Welcome message (only when chat is empty and no pending question) ─────────
 if not st.session_state.messages and not st.session_state.pending_question:
-    with st.chat_message("assistant"):
-        st.markdown(
-            "Hi! I'm the Let's Talk AI Assistant. I can answer questions about "
-            "**pricing plans**, **features**, and **troubleshooting**. What would you like to know?"
-        )
+    st.markdown(
+        '<div class="main-header">Hello Boss,<br>how can we help?<span class="main-subtitle">Start a chat with our AI assistant for instant support.<br>When needed, it will connect you with the team or create a case.</span></div>',
+        unsafe_allow_html=True,
+    )
 
 # ── Display existing messages ─────────────────────────────────────────────────
 for msg in st.session_state.messages:
@@ -188,27 +544,29 @@ if st.session_state.pending_question:
     ask_and_render(question)
 
 # ── Chat input (typed questions) ──────────────────────────────────────────────
-if prompt := st.chat_input("Ask a question about Let's Talk..."):
+if prompt := st.chat_input("Ask Agent anything"):
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
     ask_and_render(prompt)
 
+st.markdown(
+    '<div class="app-footer">Agents can make mistakes. Please review carefully.</div>',
+    unsafe_allow_html=True,
+)
+
 # ── Suggested questions (shown when chat is empty) ────────────────────────────
 if not st.session_state.messages and not st.session_state.pending_question:
-    st.markdown("---")
-    st.markdown("**Try asking:**")
-    cols = st.columns(3)
+    st.markdown('<div class="suggestion-list">', unsafe_allow_html=True)
     suggestions = [
-        "How many projects on the free tier?",
-        "How much does the Pro plan cost?",
-        "Does the free tier include Jira?",
-        "Can I recover a deleted task?",
-        "Is there a free trial?",
-        "How do I reset my password?",
+        ("How much paid time off do I have left?", "How much paid time off do I have left?"),
+        ("Show number of entrants by country", "Show number of entrants by country"),
+        ("Show number of inactive workers by country", "Show number of inactive workers by country"),
     ]
-    for i, s in enumerate(suggestions):
-        if cols[i % 3].button(s, use_container_width=True, key=f"sug_{i}"):
-            #st.session_state.messages.append({"role": "user", "content": s})
-            st.session_state.pending_question = s     # set pending, don't rerun
+    cols = st.columns(1)
+    for i, (label, question) in enumerate(suggestions):
+        card = cols[0].button(f"▣  {label}", use_container_width=True, key=f"sug_{i}")
+        if card:
+            st.session_state.pending_question = question
             st.rerun()
+    st.markdown('</div>', unsafe_allow_html=True)

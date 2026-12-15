@@ -12,6 +12,9 @@ import threading
 import webbrowser
 from pathlib import Path
 from dotenv import load_dotenv
+from app.issue_logging import get_issue_logger
+
+issue_logger = get_issue_logger()
 
 # ── Load environment variables from .env ──────────────────────────────────────
 load_dotenv()
@@ -20,6 +23,7 @@ load_dotenv()
 llm_base_url = os.environ.get("LLM_API_BASE_URL")
 llm_model = os.environ.get("LLM_MODEL")
 if not llm_base_url or not llm_model:
+    issue_logger.error("Launcher configuration is incomplete: LLM_API_BASE_URL or LLM_MODEL missing")
     print()
     print("ERROR: LLM API configuration is incomplete.")
     print()
@@ -44,24 +48,28 @@ print()
 
 def run_api():
     """Start the FastAPI backend."""
-    subprocess.run([
+    result = subprocess.run([
         sys.executable, "-m", "uvicorn",
         "app.api:app",
         "--host", "0.0.0.0",
         "--port", str(API_PORT),
         "--log-level", "warning",  # quiet — only show warnings+
     ])
+    if result.returncode:
+        issue_logger.error("API server exited with status %s", result.returncode)
 
 
 def run_streamlit():
     """Start the Streamlit frontend."""
-    subprocess.run([
+    result = subprocess.run([
         sys.executable, "-m", "streamlit", "run",
         "app/chatbot.py",
         "--server.port", str(STREAMLIT_PORT),
         "--server.headless", "true",
         "--browser.gatherUsageStats", "false",
     ])
+    if result.returncode:
+        issue_logger.error("Chatbot UI exited with status %s", result.returncode)
 
 
 def wait_for_api(timeout=60):
@@ -86,6 +94,7 @@ api_thread.start()
 # ── Wait for API to be ready ──────────────────────────────────────────────────
 print("Building or loading document index (first run may take ~30 seconds)...")
 if not wait_for_api(timeout=120):
+    issue_logger.error("API server did not become ready within 120 seconds")
     print("ERROR: API did not start in time. Check for errors above.")
     sys.exit(1)
 

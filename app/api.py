@@ -11,10 +11,12 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from app.rag_engine import get_engine
+from app.issue_logging import get_issue_logger
 from openai import APIConnectionError, APIStatusError
 from typing import Optional
 
 LOG_FILE = Path(__file__).parent.parent / "query_log.jsonl"
+issue_logger = get_issue_logger()
 
 app = FastAPI(
     title       = "Let's Talk AI Assistant",
@@ -29,10 +31,25 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+@app.middleware("http")
+async def log_request_issues(request, call_next):
+    try:
+        response = await call_next(request)
+    except Exception as e:
+        issue_logger.error("API request failed: %s", type(e).__name__)
+        raise
+    if response.status_code >= 400:
+        issue_logger.error("API request returned HTTP %s", response.status_code)
+    return response
+
 # ── Startup: initialise engine once ──────────────────────────────────────────
 @app.on_event("startup")
 def startup():
-    get_engine()   # builds/loads index on first call
+    try:
+        get_engine()   # builds/loads index on first call
+    except Exception as e:
+        issue_logger.error("API startup failed: %s", type(e).__name__)
+        raise
 
 
 # ── Schemas ───────────────────────────────────────────────────────────────────
@@ -58,21 +75,27 @@ def query(req: QueryRequest):
     try:
         result = engine.query(req.question, category=req.category)
     except APIConnectionError as e:
+        issue_logger.error("LLM API connection failed: %s", type(e).__name__)
         raise HTTPException(
             status_code=503,
             detail="The configured LLM API is unavailable. Check LLM_API_BASE_URL and network connectivity.",
         ) from e
     except APIStatusError as e:
+        issue_logger.error("LLM API returned HTTP %s", e.status_code)
         if e.status_code == 404:
             raise HTTPException(
                 status_code=503,
-                detail=f"LLM model '{engine.model}' was not found.",
+                detail=(
+                    f"LLM model '{engine.model}' or API endpoint was not found. "
+                    f"Check LLM_MODEL and LLM_API_BASE_URL. Provider message: {e.message}"
+                ),
             ) from e
         raise HTTPException(
             status_code=502,
             detail=f"LLM API request failed: {e.message}",
         ) from e
     except Exception as e:
+        issue_logger.error("API query failed: %s", type(e).__name__)
         raise HTTPException(status_code=500, detail=str(e))
 
     ms = int((time.time() - t0) * 1000)

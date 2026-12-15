@@ -216,6 +216,11 @@ The index will be rebuilt automatically on next launch.
 
 ## Troubleshooting
 
+Application startup failures, API errors, and chatbot request errors are recorded
+in `issue.log` at the project root. Entries include timestamps, process IDs, and
+error categories or HTTP status codes, but not questions, answers, or API keys.
+The file is created when the application starts and is excluded from Git.
+
 Problem                         | Fix
 --------------------------------|--------------------------------------------------
 (genai_env) not showing         | Run genai_env\Scripts\activate again
@@ -223,6 +228,7 @@ ModuleNotFoundError             | Run pip install -r requirements.txt
 No API key found error          | Check .env exists and key has no extra spaces
 Browser does not open           | Go to <http://localhost:8501> manually
 Port already in use             | Restart machine, or change ports in run.py
+503 model or endpoint not found | For Gemini, set `LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/` and verify `LLM_MODEL`; restart the app after editing `.env`.
 Index builds every time         | Do not delete data/index_store/ between runs
 Slow first startup              | Normal — embedding ~30 docs takes ~30 seconds once
 
