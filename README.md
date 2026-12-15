@@ -1,5 +1,5 @@
 
-# Lets-talk Support Chatbot
+# Let's Talk AI Assistant Chatbot
 **A fully working RAG chatbot — runs locally with one command**
 
 Originally initialized as `genai-communication-data-platform`.
