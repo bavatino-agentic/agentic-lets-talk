@@ -18,9 +18,10 @@ load_dotenv()
 
 # ── Paths ─────────────────────────────────────────────────────────────────────
 BASE_DIR    = Path(__file__).parent.parent
-DATASET_DIR = BASE_DIR / "dataset"
-PROMPTS_DIR = BASE_DIR / "prompts"
-INDEX_DIR   = BASE_DIR / "index_store"
+DATA_DIR    = BASE_DIR / "data"
+DATASET_DIR = DATA_DIR / "dataset"
+PROMPTS_DIR = DATA_DIR / "prompts"
+INDEX_DIR   = DATA_DIR / "index_store"
 INDEX_DIR.mkdir(exist_ok=True)
 
 CHROMA_PATH  = str(INDEX_DIR / "chroma_db")
