@@ -188,7 +188,7 @@ if st.session_state.pending_question:
     ask_and_render(question)
 
 # ── Chat input (typed questions) ──────────────────────────────────────────────
-if prompt := st.chat_input("Ask a question about lets-talk..."):
+if prompt := st.chat_input("Ask a question about Let's Talk..."):
     st.session_state.messages.append({"role": "user", "content": prompt})
     with st.chat_message("user"):
         st.markdown(prompt)
