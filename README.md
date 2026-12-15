@@ -119,6 +119,53 @@ To stop: press Ctrl+C in the terminal.
 
 ---
 
+## Notebook Training and RAG Pipeline
+
+Run the notebooks in numeric order. This flow prepares the knowledge base,
+builds the RAG pipeline, exposes and evaluates the service, and records
+production feedback. It is a training-and-validation workflow; the base model
+is not retrained or fine-tuned.
+
+```mermaid
+flowchart LR
+    A[01 Model Setup] --> B[02 Data Preparation]
+    B --> C[03 Prompts]
+    C --> D[04 Retrieval]
+    D --> E[05 RAG Pipeline]
+    E --> F[06 API]
+    F --> G[07 Evaluation]
+    G --> H[08 Observability]
+    H --> I[09 Human-in-the-Loop]
+    I -->|Reviewed corrections| G
+```
+
+| Step | Notebook | Run | Output |
+|------|----------|-----|--------|
+| 1 | `01_model_setup.ipynb` | Configure Google Gemini credentials and initialize the LLM client. | Verified `MODEL` and client configuration |
+| 2 | `02_data_prep.ipynb` | Load `data/dataset/`, clean the documents, and split them into chunks. | Chunked documents and metadata |
+| 3 | `03_prompts.ipynb` | Load versioned prompts from `data/prompts/v1/` and validate request/response behavior. | Approved system and user prompt templates |
+| 4 | `04_retrieval.ipynb` | Embed chunks, build the vector index, and test semantic retrieval and reranking. | Retrieval configuration and ranked chunks |
+| 5 | `05_rag_pipeline.ipynb` | Combine prompts, retrieval, and the LLM into an end-to-end RAG query function. | Working `rag()` pipeline |
+| 6 | `06_api.ipynb` | Add FastAPI endpoints and expose the RAG pipeline through a REST API. | `/query` and `/health` service |
+| 7 | `07_evaluation.ipynb` | Run retrieval and answer evaluation against the golden dataset. | Precision, correctness, and RAGAS metrics |
+| 8 | `08_observability.ipynb` | Log queries, responses, latency, sources, confidence, and estimated cost. | Request log and cost/latency analysis |
+| 9 | `09_hitl.ipynb` | Route low-confidence answers to review and convert approved corrections into golden examples. | Feedback records and corrected evaluation cases |
+
+### Execution Instructions
+
+1. Open the notebooks in the numbered sequence.
+2. Run each notebook from top to bottom with `Run All`.
+3. Complete the setup and credential cells before later notebooks.
+4. Keep `data/dataset/`, `data/prompts/`, and `data/index_store/` in place.
+5. Add new golden examples after notebook 9 when the pipeline fails in notebook 7.
+6. Rebuild the index after changing files in `data/dataset/`:
+
+```text
+Delete data/index_store/chroma_db and data/index_store/chunks.pkl
+```
+
+---
+
 ## What You Will See
 
 The chatbot opens in your browser at <http://localhost:8501>
