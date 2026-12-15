@@ -12,7 +12,7 @@ API_URL = "http://localhost:8000"
 
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title = "lets-talk Support",
+    page_title = "Let's Talk - Support Assistant will help you",
     page_icon  = "💬",
     layout     = "wide",
 )
@@ -42,7 +42,7 @@ st.markdown("""
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
-    st.markdown("### 🤖 lets-talk")
+    st.markdown("### 🤖 Let's Talk")
     st.markdown("---")
 
     # Health check
@@ -81,11 +81,11 @@ with st.sidebar:
         st.rerun()
 
     st.markdown("---")
-    st.caption("lets-talk FAQ Chatbot · 2026 Edition")
+    st.caption("Let's Talk AI Assistant · 2026 Edition")
 
 
 # ── Main area ─────────────────────────────────────────────────────────────────
-st.title("💬 lets-talk Support Assistant")
+st.title("💬 Let's Talk Support Assistant")
 st.caption("Ask anything about pricing, features, or troubleshooting.")
 
 # ── Initialise session state ──────────────────────────────────────────────────

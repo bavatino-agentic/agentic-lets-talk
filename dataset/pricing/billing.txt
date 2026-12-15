@@ -1,4 +1,4 @@
-lets-talk Billing — Frequently Asked Questions
+lets-talk Billing — Common Questions
 
 Can I upgrade from Free to Pro at any time?
 Yes. You can upgrade at any time from the Billing section of your workspace settings. Your account is upgraded immediately and you are billed on a pro-rata basis for the remainder of the current billing period.
