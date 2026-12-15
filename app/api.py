@@ -17,8 +17,8 @@ from typing import Optional
 LOG_FILE = Path(__file__).parent.parent / "query_log.jsonl"
 
 app = FastAPI(
-    title       = "TaskFlow FAQ Chatbot API",
-    description = "RAG-powered support chatbot for TaskFlow documentation.",
+    title       = "lets-talk FAQ Chatbot API",
+    description = "RAG-powered support chatbot for lets-talk documentation.",
     version     = "1.0.0",
 )
 

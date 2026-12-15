@@ -1,5 +1,5 @@
 
-# TaskFlow FAQ Chatbot
+# lets-talk FAQ Chatbot
 **A fully working RAG chatbot — runs locally with one command**
 
 Originally initialized as `genai-communication-data-platform`.
@@ -10,7 +10,7 @@ Originally initialized as `genai-communication-data-platform`.
 
 ```
 
-taskflow_chatbot/
+lets-talk/
 ├── app/
 │   ├── rag_engine.py                   <- RAG pipeline (shared core)
 │   ├── api.py                          <- FastAPI backend
@@ -70,8 +70,6 @@ ollama pull qwen2.5:1.5b
 Open a terminal (in VS Code: Terminal -> New Terminal) and run:
 
 ```bash
-cd genai_taskflow_data_platform
-
 python -m venv .genai_venv                  # py -m venv .genai_venv
 source .genai_venv/bin/activate             # Windows: .genai_venv\Scripts\activate
 ```
@@ -161,7 +159,7 @@ Variable | Purpose
 | Chunk size | CHUNK_SIZE in app/rag_engine.py (300 for FAQs, 600 for longer docs) |
 | Product name | product_name= in app/rag_engine.py query() method |
 | Persona + rules | Edit prompts/v1/system.txt |
-| Collection name | "taskflow" in app/rag_engine.py |
+| Collection name | "lets-talk" in app/rag_engine.py |
 
 After changing documents: delete the index_store/chroma_db folder.
 The index will be rebuilt automatically on next launch.

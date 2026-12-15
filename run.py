@@ -37,7 +37,7 @@ FRONTEND_URL   = f"http://localhost:{STREAMLIT_PORT}"
 
 print()
 print("=" * 55)
-print("  TaskFlow FAQ Chatbot")
+print("  lets-talk FAQ Chatbot")
 print("=" * 55)
 print()
 

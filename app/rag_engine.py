@@ -26,6 +26,7 @@ INDEX_DIR.mkdir(exist_ok=True)
 CHROMA_PATH  = str(INDEX_DIR / "chroma_db")
 CHUNKS_PATH  = INDEX_DIR / "chunks.pkl"
 CHECKSUM_PATH= INDEX_DIR / "dataset_checksum.txt"
+COLLECTION_NAME = "lets-talk"
 
 # ── Constants — change these to tune behaviour ────────────────────────────────
 CHUNK_SIZE     = 300
@@ -114,7 +115,7 @@ class RAGEngine:
         self.user_template = (pdir / "user_template.txt").read_text(encoding="utf-8")
 
     def _build_or_load_index(self):
-        current_checksum = _dataset_checksum()
+        current_checksum = f"{_dataset_checksum()}:{COLLECTION_NAME}"
         saved_checksum   = CHECKSUM_PATH.read_text().strip() if CHECKSUM_PATH.exists() else ""
 
         if current_checksum == saved_checksum and CHUNKS_PATH.exists():
@@ -122,7 +123,7 @@ class RAGEngine:
             print("Loading existing index from disk...")
             self.chunks = pickle.loads(CHUNKS_PATH.read_bytes())
             self.db = chromadb.PersistentClient(path=CHROMA_PATH)
-            self.collection = self.db.get_collection("taskflow")
+            self.collection = self.db.get_collection(COLLECTION_NAME)
             print(f"Index loaded — {len(self.chunks)} chunks.")
         else:
             # ── Build fresh index ─────────────────────────────────────────────
@@ -135,7 +136,7 @@ class RAGEngine:
                 shutil.rmtree(CHROMA_PATH)
 
             self.db = chromadb.PersistentClient(path=CHROMA_PATH)
-            self.collection = self.db.get_or_create_collection("taskflow")
+            self.collection = self.db.get_or_create_collection(COLLECTION_NAME)
 
             texts = [c["text"] for c in self.chunks]
             ids   = [f"{c['doc_id']}_{c['chunk_idx']}" for c in self.chunks]
@@ -206,7 +207,7 @@ class RAGEngine:
         context = self.format_context(retrieved)
         sources = [c["meta"]["doc_id"] for c in retrieved]
 
-        system = self.system_prompt.format(product_name="TaskFlow")
+        system = self.system_prompt.format(product_name="lets-talk")
         user   = self.user_template.format(context=context, question=question)
 
         response = self.client.chat.completions.create(
