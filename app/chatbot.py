@@ -53,7 +53,7 @@ with st.sidebar:
         st.caption(f"Docs indexed: {health['chunks_indexed']}")
     except Exception:
         st.markdown("🔴 **API Offline**")
-        st.caption("Start the server with: `python launch.py`")
+        st.caption("Start the server with: `python run.py`")
         st.stop()
 
     st.markdown("---")
@@ -109,7 +109,7 @@ def ask_and_render(question: str):
                 resp.raise_for_status()
                 data = resp.json()
             except requests.exceptions.ConnectionError:
-                st.error("Cannot reach the API. Make sure `python launch.py` is running.")
+                st.error("Cannot reach the API. Make sure `python run.py` is running.")
                 return
             except Exception as e:
                 st.error(f"Error: {e}")

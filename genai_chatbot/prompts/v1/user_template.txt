@@ -1,4 +1,0 @@
-CONTEXT:
-{context}
-
-QUESTION: {question}

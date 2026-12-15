@@ -25,7 +25,7 @@ taskflow_chatbot/
 │       └── user_template.txt
 ├── notebooks/                          <- step-by-step teaching notebooks (Videos 03-11)
 ├── index_store/                        <- auto-created, stores the built index
-├── launch.py                           <- START HERE — runs everything
+├── run.py                              <- START HERE — runs everything
 ├── requirements.txt
 └── .env.example
 ```
@@ -34,21 +34,34 @@ taskflow_chatbot/
 
 ## Quickstart — 5 Steps
 
-### Step 1 — Set up the Ollama model
+### Step 1 — Set up an LLM API
 
-Install Ollama and make sure its service is running:
+Configure any OpenAI-compatible LLM API in `.env`:
 
-```bash
-# Windows (winget)
-winget install --id Ollama.Ollama --exact
-
-# Download the default chat model
-ollama pull qwen2.5:1.5b
+```text
+LLM_API_BASE_URL=https://your-provider.example/v1
+LLM_API_KEY=your_api_key_here
+LLM_MODEL=your-model-name
 ```
 
-Ollama must be available at `http://localhost:11434`. The cloud provider
-options in `.env.example` are configuration references only and are not
-selectable at runtime.
+Do not commit `.env`; use `.env.example` as the template.
+
+The template includes Gemini values for a ready example. `LLM_API_KEY` may be
+omitted for local providers that do not require authentication.
+
+To use Ollama instead, make sure Ollama is running and configure:
+
+```text
+LLM_API_BASE_URL=http://localhost:11434/v1
+LLM_API_KEY=ollama
+LLM_MODEL=qwen2.5:1.5b
+```
+
+Pull the selected Ollama model before starting the app:
+
+```powershell
+ollama pull qwen2.5:1.5b
+```
 
 ---
 
@@ -57,7 +70,7 @@ selectable at runtime.
 Open a terminal (in VS Code: Terminal -> New Terminal) and run:
 
 ```bash
-cd genai_chatbot_Ollama_version
+cd genai_taskflow_data_platform
 
 python -m venv .genai_venv                  # py -m venv .genai_venv
 source .genai_venv/bin/activate             # Windows: .genai_venv\Scripts\activate
@@ -78,10 +91,8 @@ pip install -r requirements.txt                 # This takes 3-5 minutes on firs
 ### Step 4 — Create your .env file
 
 - Copy `.env.example` to `.env`.
-- The default Ollama settings are `OLLAMA_BASE_URL=http://localhost:11434/v1`
-  and `OLLAMA_MODEL=qwen2.5:1.5b`.
-- To use another installed Ollama model, update `OLLAMA_MODEL` and run
-  `ollama pull <model-name>`.
+- Set `LLM_API_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL`.
+- Change `LLM_MODEL` to use any model exposed by the configured provider.
 
 ```powershell
 Copy-Item .env.example .env
@@ -132,18 +143,13 @@ The API docs are also available at <http://localhost:8000/docs>
 
 ## Switching Models
 
-The available model options are:
+The application accepts any OpenAI-compatible API through these variables:
 
-Option | Provider | Runtime status
--------|----------|---------------
-1 | Gemini | Not yet connected
-2 | Claude | Not yet connected
-3 | OpenAI | Not yet connected
-4 | Local Model (Ollama, `qwen2.5:1.5b`) | Currently used by the application
-
-Changing Ollama's `OLLAMA_MODEL` or `OLLAMA_BASE_URL` updates the local provider.
-The Gemini, Claude, and OpenAI keys remain configuration references and do not
-switch providers at runtime.
+Variable | Purpose
+---------|--------
+`LLM_API_BASE_URL` | Provider API base URL
+`LLM_API_KEY` | API key, or omit for a provider that requires no authentication
+`LLM_MODEL` | Model name exposed by the provider
 
 ---
 
@@ -170,7 +176,7 @@ Problem                         | Fix
 ModuleNotFoundError             | Run pip install -r requirements.txt
 No API key found error          | Check .env exists and key has no extra spaces
 Browser does not open           | Go to <http://localhost:8501> manually
-Port already in use             | Restart machine, or change ports in launch.py
+Port already in use             | Restart machine, or change ports in run.py
 Index builds every time         | Do not delete index_store/ between runs
 Slow first startup              | Normal — embedding ~30 docs takes ~30 seconds once
 
