@@ -19,7 +19,7 @@ issue_logger = get_issue_logger()
 
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="Intelligent Assistant",
+    page_title="Bavatino - Intelligent Assistant Professional",
     page_icon="💬",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -71,9 +71,9 @@ def save_message(message):
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown(
-        '<div class="brand" aria-label="BAVATINO Intelligent Assistant">'
+        '<div class="brand" aria-label="BAVATINO Intelligent Assistant Professional">'
         '<div class="brand-name">BAVATINO</div>'
-        '<div class="brand-subtitle">Intelligent Assistant</div>'
+        '<div class="brand-subtitle">Intelligent Assistant Professional</div>'
         '</div>',
         unsafe_allow_html=True,
     )
