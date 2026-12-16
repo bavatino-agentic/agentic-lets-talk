@@ -1,4 +1,7 @@
 CONTEXT:
 {context}
 
-QUESTION: {question}
+QUESTION:
+{question}
+
+Respond to the question using the context. If this is an introduction request, explain what BAVATINO is, what Let's Talk does, and which documented topics BAVATINO can help with.

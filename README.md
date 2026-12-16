@@ -12,9 +12,14 @@ Originally initialized as `genai-communication-data-platform`.
 
 lets-talk/
 ├── app/
-│   ├── rag_engine.py                   <- RAG pipeline (shared core)
-│   ├── api.py                          <- FastAPI backend
-│   └── chatbot.py                      <- Streamlit chat UI
+│   ├── frontend/
+│   │   └── chatbot.py                  <- Streamlit chat UI
+│   ├── backend/
+│   │   ├── api.py                      <- FastAPI backend
+│   │   └── chat_history.py             <- Persistent chat storage
+│   └── core/
+│       ├── rag_engine.py               <- RAG pipeline
+│       └── issue_logging.py            <- Shared runtime logging
 ├── data/
 │   ├── dataset/
 │   │   ├── pricing/
@@ -174,6 +179,9 @@ The chatbot opens in your browser at <http://localhost:8501>
 - Answers are grounded in the support documents
 - Each answer shows the source document and confidence level
 - Suggested questions appear on the home screen
+- Chat history is saved locally in plaintext in `data/chat_history.sqlite3`,
+  shared by all users of this app instance, and excluded from Git. Use the
+  sidebar to search or reopen a chat; **New chat** starts a separate conversation.
 
 Try these:
 
@@ -204,10 +212,10 @@ Variable | Purpose
 | What to change | Where |
 |----------------|-------|
 | Your documents | Replace the data/dataset/ folder with your own .txt files |
-| Chunk size | CHUNK_SIZE in app/rag_engine.py (300 for short support documents, 600 for longer docs) |
-| Product name | product_name= in app/rag_engine.py query() method |
+| Chunk size | CHUNK_SIZE in app/core/rag_engine.py (300 for short support documents, 600 for longer docs) |
+| Product name | product_name= in app/core/rag_engine.py query() method |
 | Persona + rules | Edit data/prompts/v1/system.txt |
-| Collection name | "lets-talk" in app/rag_engine.py |
+| Collection name | "lets-talk" in app/core/rag_engine.py |
 
 After changing documents: delete the data/index_store/chroma_db folder.
 The index will be rebuilt automatically on next launch.
@@ -216,6 +224,11 @@ The index will be rebuilt automatically on next launch.
 
 ## Troubleshooting
 
+Application startup failures, API errors, and chatbot request errors are recorded
+in `issue.log` at the project root. Entries include timestamps, process IDs, and
+error categories or HTTP status codes, but not questions, answers, or API keys.
+The file is created when the application starts and is excluded from Git.
+
 Problem                         | Fix
 --------------------------------|--------------------------------------------------
 (genai_env) not showing         | Run genai_env\Scripts\activate again
@@ -223,6 +236,7 @@ ModuleNotFoundError             | Run pip install -r requirements.txt
 No API key found error          | Check .env exists and key has no extra spaces
 Browser does not open           | Go to <http://localhost:8501> manually
 Port already in use             | Restart machine, or change ports in run.py
+503 model or endpoint not found | For Gemini, set `LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/` and verify `LLM_MODEL`; restart the app after editing `.env`.
 Index builds every time         | Do not delete data/index_store/ between runs
 Slow first startup              | Normal — embedding ~30 docs takes ~30 seconds once
 
