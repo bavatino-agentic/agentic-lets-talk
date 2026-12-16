@@ -793,7 +793,7 @@
         padding: 0;
     }
     [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] {
-        font-size: 1em;
+        font-size: 0.9em;
     }
     [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] p,
     [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] li {
@@ -823,14 +823,14 @@
 
     .source-tag {
         display: inline-block;
-        background: rgba(209, 195, 234, 0.45);
+        background: transparent;
         color: #481178;
-        border-radius: 6px;
-        padding: 2px 7px;
+        border-radius: 0;
+        padding: 0;
         font-size: 1em;
-        margin: 2px 3px 2px 0;
-        border: 1px solid rgba(138, 92, 196, 0.35);
-        opacity: 0.8;
+        margin: 0 3px 0 0;
+        border: 0;
+        opacity: 1;
     }
     .sources-meta {
         display: flex;
@@ -845,9 +845,11 @@
         font-weight: 600;
     }
     .answer-meta {
-        display: inline-block;
+        display: block;
+        width: 100%;
         font-size: 0.6em;
         line-height: 1;
+        text-align: right;
         opacity: 0.7;
     }
     [data-testid="stChatMessage"]:not(:has(.user-question))
@@ -863,16 +865,32 @@
         gap: 4px !important;
     }
     [data-testid="stChatMessage"]:not(:has(.user-question))
+    [data-testid="stVerticalBlock"]:has(.sources-meta):has(.answer-meta) {
+        display: flex;
+        flex-direction: column;
+    }
+    [data-testid="stChatMessage"]:not(:has(.user-question))
+    [data-testid="stVerticalBlock"]:has(.sources-meta):has(.answer-meta)
+    > [data-testid="stElementContainer"]:has(.answer-meta) {
+        order: 1;
+    }
+    [data-testid="stChatMessage"]:not(:has(.user-question))
+    [data-testid="stVerticalBlock"]:has(.sources-meta):has(.answer-meta)
+    > [data-testid="stElementContainer"]:has(.sources-meta) {
+        order: 2;
+    }
+    [data-testid="stChatMessage"]:not(:has(.user-question))
     [data-testid="stElementContainer"]:has(.sources-meta) {
-        margin-top: 0;
+        margin-top: 4px;
         margin-bottom: 0;
-        padding-bottom: 10px;
-        border-bottom: 1px solid rgba(196, 179, 227, 0.55);
+        padding-top: 10px;
+        border-top: 1px solid rgba(196, 179, 227, 0.55);
     }
     [data-testid="stChatMessage"]:not(:has(.user-question))
     [data-testid="stElementContainer"]:has(.answer-meta) {
         margin-top: 0;
         margin-bottom: 0;
+        width: 100%;
     }
     [data-testid="stChatMessage"]:not(:has(.user-question))
     [data-testid="stElementContainer"]:has(.sources-meta) p,
