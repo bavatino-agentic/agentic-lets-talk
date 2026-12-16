@@ -5,17 +5,25 @@ Run with: streamlit run app/frontend/chatbot.py
 """
 
 import sqlite3
+import threading
+import uuid
 from datetime import datetime
 from html import escape
 from pathlib import Path
 
 import streamlit as st
+import streamlit.components.v1 as components
 import requests
 from app.backend import chat_history
 from app.core.issue_logging import get_issue_logger
 
 API_URL = "http://localhost:8000"
 issue_logger = get_issue_logger()
+
+
+@st.cache_resource
+def request_store():
+    return {}
 
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
@@ -48,6 +56,10 @@ if "pending_category" not in st.session_state:
     st.session_state.pending_category = None
 if "chat_error" not in st.session_state:
     st.session_state.chat_error = None
+if "request_in_progress" not in st.session_state:
+    st.session_state.request_in_progress = False
+if "active_request" not in st.session_state:
+    st.session_state.active_request = None
 if "current_chat_id" not in st.session_state:
     st.session_state.current_chat_id = None
     if any(message["role"] == "user" for message in st.session_state.messages):
@@ -66,6 +78,16 @@ def save_message(message):
     else:
         history_call(chat_history.append_message, st.session_state.current_chat_id, message)
     st.session_state.messages.append(message)
+
+
+def stop_request():
+    request_id = st.session_state.active_request
+    request = request_store().get(request_id) if request_id else None
+    if request:
+        request["cancelled"].set()
+    st.session_state.active_request = None
+    st.session_state.request_in_progress = False
+    st.session_state.chat_error = "Response stopped."
 
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
@@ -95,6 +117,8 @@ with st.sidebar:
                 type="primary" if chat["id"] == st.session_state.current_chat_id else "secondary",
                 use_container_width=True,
             ):
+                if st.session_state.active_request:
+                    stop_request()
                 st.session_state.current_chat_id = chat["id"]
                 st.session_state.pending_question = None
                 st.session_state.pending_category = None
@@ -102,6 +126,8 @@ with st.sidebar:
                 st.rerun()
     with st.container(key="sidebar_footer"):
         if st.button("+  New chat", use_container_width=True, key="new_chat"):
+            if st.session_state.active_request:
+                stop_request()
             st.session_state.messages = []
             st.session_state.current_chat_id = None
             st.session_state.pending_question = None
@@ -114,41 +140,14 @@ with st.sidebar:
         )
 
 
-# ── Helper: call the API and render the response ──────────────────────────────
-def ask_and_render(question: str, category: str | None = None):
-    """Send question to API and render the response in the chat."""
+def render_answer(data):
+    """Render and persist a completed API response."""
+    answer = data["answer"]
+    sources = data["sources"]
+    conf = data["confidence"]
+    lat = data["latency_ms"]
+    ok = data["ok"]
     with st.chat_message("assistant"):
-        with st.spinner("Searching documentation..."):
-            try:
-                resp = requests.post(
-                    f"{API_URL}/query",
-                    json    = {"question": question, "category": category},
-                    timeout = 30,
-                )
-                resp.raise_for_status()
-                data = resp.json()
-                answer = data["answer"]
-                sources = data["sources"]
-                conf = data["confidence"]
-                lat = data["latency_ms"]
-                ok = data["ok"]
-            except requests.exceptions.ConnectionError:
-                issue_logger.error("Chatbot could not connect to the API")
-                st.session_state.chat_error = "Cannot reach the API. Make sure `python run.py` is running."
-                return
-            except requests.exceptions.HTTPError as e:
-                issue_logger.error("Chatbot API request returned HTTP %s", e.response.status_code)
-                try:
-                    detail = e.response.json().get("detail")
-                except (ValueError, AttributeError):
-                    detail = None
-                st.session_state.chat_error = f"Error: {detail or e}"
-                return
-            except Exception as e:
-                issue_logger.error("Chatbot request failed: %s", type(e).__name__)
-                st.session_state.chat_error = f"Error: {e}"
-                return
-
         st.markdown(answer)
 
         if sources:
@@ -176,6 +175,87 @@ def ask_and_render(question: str, category: str | None = None):
         "content": answer,
         "meta":    {"sources": sources, "confidence": conf, "latency_ms": lat, "ok": ok},
     })
+
+
+def _request_worker(request_id, question, category):
+    request = request_store()[request_id]
+    try:
+        response = requests.post(
+            f"{API_URL}/query",
+            json={"question": question, "category": category},
+            timeout=30,
+        )
+        response.raise_for_status()
+        if not request["cancelled"].is_set():
+            request["data"] = response.json()
+    except requests.exceptions.ConnectionError:
+        request["error"] = "Cannot reach the API. Make sure `python run.py` is running."
+    except requests.exceptions.HTTPError as exc:
+        issue_logger.error("Chatbot API request returned HTTP %s", exc.response.status_code)
+        try:
+            detail = exc.response.json().get("detail")
+        except (ValueError, AttributeError):
+            detail = None
+        request["error"] = f"Error: {detail or exc}"
+    except Exception as exc:
+        issue_logger.error("Chatbot request failed: %s", type(exc).__name__)
+        request["error"] = f"Error: {exc}"
+    finally:
+        request["complete"].set()
+
+
+def finish_request(request_id):
+    request = request_store().get(request_id)
+    if not request:
+        return
+    st.session_state.active_request = None
+    st.session_state.request_in_progress = False
+    if request["cancelled"].is_set():
+        request_store().pop(request_id, None)
+        return
+    st.session_state.chat_error = request["error"]
+    if request["data"]:
+        render_answer(request["data"])
+    request_store().pop(request_id, None)
+
+
+def ask_and_render(question: str, category: str | None = None):
+    """Start a cancellable question request."""
+    request_id = uuid.uuid4().hex
+    request_store()[request_id] = {
+        "cancelled": threading.Event(),
+        "complete": threading.Event(),
+        "data": None,
+        "error": None,
+    }
+    st.session_state.active_request = request_id
+    st.session_state.request_in_progress = True
+    threading.Thread(
+        target=_request_worker,
+        args=(request_id, question, category),
+        daemon=True,
+    ).start()
+
+    request = request_store()[request_id]
+    request["complete"].wait(0.05)
+    if request["complete"].is_set():
+        finish_request(request_id)
+    else:
+        st.rerun()
+
+
+@st.fragment(run_every=0.15)
+def processing_request():
+    request_id = st.session_state.active_request
+    request = request_store().get(request_id) if request_id else None
+    if not request:
+        return
+    st.markdown('<div class="processing-state" aria-hidden="true"></div>', unsafe_allow_html=True)
+    st.button("■", key="stop_request", help="Stop response", on_click=stop_request)
+    st.caption("Searching documentation...")
+    if request["complete"].is_set():
+        finish_request(request_id)
+        st.rerun(scope="app")
 
 
 # ── Welcome message (only when chat is empty and no pending question) ─────────
@@ -241,6 +321,9 @@ if st.session_state.chat_error:
     with st.chat_message("assistant"):
         st.error(st.session_state.chat_error)
 
+if st.session_state.active_request:
+    processing_request()
+
 # ── Process pending question (from suggestion buttons) ────────────────────────
 if st.session_state.pending_question:
     question = st.session_state.pending_question
@@ -273,4 +356,48 @@ if prompt := st.chat_input("Ask Agent anything"):
 st.markdown(
     '<div class="app-footer">Agents can make mistakes. Please review carefully.</div>',
     unsafe_allow_html=True,
+)
+
+components.html(
+    """
+    <script>
+    (function() {
+        const parentWin = window.parent;
+        const doc = parentWin.document;
+        function alignStopButton() {
+            const submitBtn = doc.querySelector('[data-testid="stChatInputSubmitButton"]');
+            const stopWrap = doc.querySelector('.st-key-stop_request');
+            if (!submitBtn || !stopWrap) return;
+            const rect = submitBtn.getBoundingClientRect();
+            if (rect.width === 0 && rect.height === 0) return;
+            stopWrap.style.position = 'fixed';
+            stopWrap.style.top = (rect.top + rect.height / 2) + 'px';
+            stopWrap.style.left = (rect.left + rect.width / 2) + 'px';
+            stopWrap.style.right = 'auto';
+            stopWrap.style.bottom = 'auto';
+            stopWrap.style.transform = 'translate(-50%, -50%)';
+            stopWrap.style.margin = '0';
+            stopWrap.style.zIndex = '102';
+        }
+        if (parentWin.__stopBtnCleanup) {
+            parentWin.__stopBtnCleanup();
+        }
+        const mo = new MutationObserver(alignStopButton);
+        mo.observe(doc.body, { childList: true, subtree: true });
+        const ro = new ResizeObserver(alignStopButton);
+        ro.observe(doc.body);
+        parentWin.addEventListener('resize', alignStopButton);
+        parentWin.addEventListener('scroll', alignStopButton, true);
+        parentWin.__stopBtnCleanup = function() {
+            mo.disconnect();
+            ro.disconnect();
+            parentWin.removeEventListener('resize', alignStopButton);
+            parentWin.removeEventListener('scroll', alignStopButton, true);
+        };
+        alignStopButton();
+        parentWin.requestAnimationFrame(alignStopButton);
+    })();
+    </script>
+    """,
+    height=0,
 )
