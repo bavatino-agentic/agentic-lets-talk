@@ -107,7 +107,7 @@ Copy-Item .env.example .env
 ### Step 5 — Launch the app
 
 ```bash
-python run.py
+python run.py                   #re-run anytime: .\.genai_venv\Scripts\python.exe -m uvicorn app.api:app --port 8000 
 ```
 
 That is it. This single command:

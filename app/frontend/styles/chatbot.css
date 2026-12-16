@@ -17,7 +17,45 @@
     }
 
     #MainMenu, footer { visibility: hidden; }
-    header, [data-testid="stHeader"] { background: transparent !important; }
+    header, [data-testid="stHeader"] {
+        background: transparent !important;
+        height: 60px;
+    }
+    [data-testid="stAppDeployButton"],
+    .stAppDeployButton,
+    .stDeployButton,
+    [data-testid="stToolbarActionButton"] {
+        display: none !important;
+    }
+    [data-testid="stToolbar"] {
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 12px;
+        height: 100%;
+        padding: 0 20px;
+    }
+    [data-testid="stStatusWidget"] {
+        order: 1;
+        margin: 0 !important;
+        color: #5C477C;
+    }
+    [data-testid="stMainMenu"] {
+        order: 2;
+    }
+    [data-testid="stToolbar"]::after {
+        content: "";
+        order: 3;
+        width: 44px;
+        height: 44px;
+        border-radius: 50%;
+        background-color: #481178;
+        background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ffffff' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E");
+        background-repeat: no-repeat;
+        background-position: center;
+        background-size: 24px 24px;
+        flex: 0 0 auto;
+    }
     .block-container {
         max-width: 668px;
         padding: 0 24px 94px;
@@ -119,7 +157,7 @@
         background: transparent !important;
         border: 1px solid #D1C3EA;
         border-radius: 16px;
-        font-size: 16.8px;
+        font-size: 0.875rem;
         color: #2B1445;
     }
     [data-testid="stSidebar"] [data-testid="stTextInput"] input:focus {
@@ -156,8 +194,9 @@
         flex: 1 1 auto;
         min-height: 0;
         height: auto;
-        height: calc(100vh - 290px);
-        max-height: calc(100vh - 290px);
+        height: calc(100vh - 320px);
+        max-height: calc(100vh - 320px);
+        margin-bottom: 12px;
         overflow-y: auto;
         overflow-x: hidden;
         padding-right: 2px;
@@ -165,7 +204,7 @@
         scrollbar-color: #d4d8e0 transparent;
     }
     [data-testid="stSidebar"] .st-key-chat_history_container > div {
-        padding-bottom: 4px;
+        padding-bottom: 12px;
     }
     .chat-list {
         display: flex;
@@ -792,10 +831,25 @@
         margin-bottom: 4px;
     }
     [data-testid="stChatMessage"]:not(:has(.user-question))
-    [data-testid="stElementContainer"]:has(.sources-meta),
+    [data-testid="stVerticalBlock"] {
+        gap: 4px !important;
+    }
+    [data-testid="stChatMessage"]:not(:has(.user-question))
+    [data-testid="stElementContainer"]:has(.sources-meta) {
+        margin-top: 0;
+        margin-bottom: 0;
+        padding-bottom: 4px;
+        border-bottom: 1px solid rgba(196, 179, 227, 0.55);
+    }
     [data-testid="stChatMessage"]:not(:has(.user-question))
     [data-testid="stElementContainer"]:has(.answer-meta) {
         margin-top: 0;
+        margin-bottom: 0;
+    }
+    [data-testid="stChatMessage"]:not(:has(.user-question))
+    [data-testid="stElementContainer"]:has(.sources-meta) p,
+    [data-testid="stChatMessage"]:not(:has(.user-question))
+    [data-testid="stElementContainer"]:has(.answer-meta) p {
         margin-bottom: 0;
     }
     .confidence-high { color: #1e8c3a; font-weight: 500; }
@@ -853,7 +907,13 @@
         }
         [data-testid="stToolbar"] {
             width: auto;
-            padding: 0 8px;
+            padding: 0 12px;
+            gap: 8px;
+        }
+        [data-testid="stToolbar"]::after {
+            width: 34px;
+            height: 34px;
+            background-size: 19px 19px;
         }
         [data-testid="stHeader"] {
             height: 48px;
@@ -960,4 +1020,39 @@
             right: 12px;
             max-width: none;
         }
+    }
+
+    @media (min-width: 901px) {
+        html { font-size: 115%; }
+        .brand-name::after { font-size: 23px; }
+        .brand-subtitle { font-size: 12.65px; }
+        [data-testid="stSidebar"] [data-testid="stTextInput"] input {
+            font-size: 19.3px;
+            padding-right: 132px;
+        }
+        [data-testid="stSidebar"] [data-testid="InputInstructions"] { font-size: 12.65px; }
+        .chat-list-heading { font-size: 17.9px; }
+        .chat-row-icon { font-size: 9.2px; }
+        .chat-row-text strong { font-size: 17.9px; }
+        .chat-row-text small { font-size: 16.6px; }
+        [data-testid="stSidebar"] .st-key-new_chat button { font-size: 19.3px; }
+        .sidebar-copyright { font-size: 11.5px; }
+        [data-testid="stSidebar"] .nav-item { font-size: 19.55px; }
+        [data-testid="stSidebar"] .nav-icon { font-size: 20.7px; }
+        [data-testid="stSidebar"] .sidebar-footer { font-size: 18.4px; }
+        [data-testid="stSidebar"] .profile-badge { font-size: 14.95px; }
+        .main-header { font-size: 38.6px; }
+        .main-subtitle { font-size: 19.3px; }
+        .quick-action,
+        .suggestion-card { font-size: 18.4px; }
+        .quick-action .quick-icon { font-size: 24.15px; }
+        div[data-testid="stColumn"] .stButton button { font-size: 23px; }
+        .suggestion-heading { font-size: 17.25px; }
+        .suggestion-card strong { font-size: 17.25px; }
+        .suggestion-card span { font-size: 14.95px; }
+        [data-testid="stChatInput"] textarea { font-size: 17.3px; }
+        [data-testid="stChatInputSubmitButton"]::before { font-size: 17.25px; }
+        .app-footer { font-size: 0.85em; }
+        .add-skills { font-size: 16.1px; }
+        .tool-row { font-size: 19.55px; }
     }

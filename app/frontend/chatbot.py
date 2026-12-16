@@ -252,7 +252,7 @@ def processing_request():
         return
     st.markdown('<div class="processing-state" aria-hidden="true"></div>', unsafe_allow_html=True)
     st.button("■", key="stop_request", help="Stop response", on_click=stop_request)
-    st.caption("Searching documentation...")
+    st.caption("Reasoning, please wait...")
     if request["complete"].is_set():
         finish_request(request_id)
         st.rerun(scope="app")
