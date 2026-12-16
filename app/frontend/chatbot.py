@@ -93,8 +93,8 @@ def stop_request():
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown(
-        '<div class="brand" aria-label="BAVATINO Intelligent Assistant Professional">'
-        '<div class="brand-name">BAVATINO</div>'
+        '<div class="brand" aria-label="Bavatino Intelligent Assistant Professional">'
+        '<div class="brand-name">Bavatino</div>'
         '<div class="brand-subtitle">Intelligent Assistant Professional</div>'
         '</div>',
         unsafe_allow_html=True,
@@ -261,7 +261,7 @@ def processing_request():
 # ── Welcome message (only when chat is empty and no pending question) ─────────
 if not st.session_state.messages and not st.session_state.pending_question:
     st.markdown(
-        '<div class="main-header">Hello Boss,<br>how can we help?<span class="main-subtitle">Start a chat with our AI assistant for instant support.<br>When needed, it will connect you with the team or create a case.</span></div>',
+        '<div class="main-header">Hello friend,<br>how can I help?<span class="main-subtitle">Start a chat with AI assistant for instant support.<br>When needed, it will connect you with the team or create a case.</span></div>',
         unsafe_allow_html=True,
     )
     suggestions = [
