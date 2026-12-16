@@ -27,7 +27,7 @@ def request_store():
 
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="Bavatino - Intelligent Assistant Professional",
+    page_title="Bavatino - Let's Talk",
     page_icon="💬",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -93,8 +93,8 @@ def stop_request():
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown(
-        '<div class="brand" aria-label="BAVATINO Intelligent Assistant Professional">'
-        '<div class="brand-name">BAVATINO</div>'
+        '<div class="brand" aria-label="Bavatino Intelligent Assistant Professional">'
+        '<div class="brand-name">Bavatino</div>'
         '<div class="brand-subtitle">Intelligent Assistant Professional</div>'
         '</div>',
         unsafe_allow_html=True,
@@ -110,7 +110,7 @@ with st.sidebar:
         st.caption("No matching chats." if search else "No chats yet.")
     with st.container(key="chat_history_container"):
         for chat in matching_chats:
-            updated = datetime.fromisoformat(chat["updated_at"]).astimezone().strftime("%b %d, %Y")
+            updated = datetime.fromisoformat(chat["updated_at"]).astimezone().strftime("%b %d, %Y · %H:%M:%S")
             if st.button(
                 f'{chat["title"]}  \n*{updated}*',
                 key=f'history_{chat["id"]}',
@@ -125,7 +125,7 @@ with st.sidebar:
                 st.session_state.chat_error = None
                 st.rerun()
     with st.container(key="sidebar_footer"):
-        if st.button("+  New chat", use_container_width=True, key="new_chat"):
+        if st.button("+  New conversation", use_container_width=True, key="new_chat"):
             if st.session_state.active_request:
                 stop_request()
             st.session_state.messages = []
@@ -252,7 +252,7 @@ def processing_request():
         return
     st.markdown('<div class="processing-state" aria-hidden="true"></div>', unsafe_allow_html=True)
     st.button("■", key="stop_request", help="Stop response", on_click=stop_request)
-    st.caption("Searching documentation...")
+    st.caption("Reasoning, please wait...")
     if request["complete"].is_set():
         finish_request(request_id)
         st.rerun(scope="app")
@@ -261,7 +261,7 @@ def processing_request():
 # ── Welcome message (only when chat is empty and no pending question) ─────────
 if not st.session_state.messages and not st.session_state.pending_question:
     st.markdown(
-        '<div class="main-header">Hello Boss,<br>how can we help?<span class="main-subtitle">Start a chat with our AI assistant for instant support.<br>When needed, it will connect you with the team or create a case.</span></div>',
+        '<div class="main-header">Hello friend,<br>Let\'s Talk!<span class="main-subtitle">Start a conversation with Assistant for instant support.<br>When needed, it will connect you with the team or create a case.</span></div>',
         unsafe_allow_html=True,
     )
     suggestions = [
