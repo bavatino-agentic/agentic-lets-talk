@@ -27,7 +27,7 @@ def request_store():
 
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
-    page_title="Bavatino - Intelligent Assistant Professional",
+    page_title="Bavatino - Let's Talk",
     page_icon="💬",
     layout="wide",
     initial_sidebar_state="expanded",
@@ -125,7 +125,7 @@ with st.sidebar:
                 st.session_state.chat_error = None
                 st.rerun()
     with st.container(key="sidebar_footer"):
-        if st.button("+  New chat", use_container_width=True, key="new_chat"):
+        if st.button("+  New conversation", use_container_width=True, key="new_chat"):
             if st.session_state.active_request:
                 stop_request()
             st.session_state.messages = []
@@ -261,7 +261,7 @@ def processing_request():
 # ── Welcome message (only when chat is empty and no pending question) ─────────
 if not st.session_state.messages and not st.session_state.pending_question:
     st.markdown(
-        '<div class="main-header">Hello friend,<br>how can I help?<span class="main-subtitle">Start a chat with AI assistant for instant support.<br>When needed, it will connect you with the team or create a case.</span></div>',
+        '<div class="main-header">Hello friend,<br>Let\'s Talk!<span class="main-subtitle">Start a conversation with Assistant for instant support.<br>When needed, it will connect you with the team or create a case.</span></div>',
         unsafe_allow_html=True,
     )
     suggestions = [
