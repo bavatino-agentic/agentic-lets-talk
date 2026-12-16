@@ -354,7 +354,7 @@ if prompt := st.chat_input("Ask Agent anything"):
     st.rerun()
 
 st.markdown(
-    '<div class="app-footer">The Agent could make mistakes. Please review carefully.</div>',
+    '<div class="app-footer">The Agent could make mistakes. Please verify carefully.</div>',
     unsafe_allow_html=True,
 )
 
