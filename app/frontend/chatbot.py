@@ -110,7 +110,7 @@ with st.sidebar:
         st.caption("No matching chats." if search else "No chats yet.")
     with st.container(key="chat_history_container"):
         for chat in matching_chats:
-            updated = datetime.fromisoformat(chat["updated_at"]).astimezone().strftime("%b %d, %Y")
+            updated = datetime.fromisoformat(chat["updated_at"]).astimezone().strftime("%b %d, %Y · %H:%M:%S")
             if st.button(
                 f'{chat["title"]}  \n*{updated}*',
                 key=f'history_{chat["id"]}',

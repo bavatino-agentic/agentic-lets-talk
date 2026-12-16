@@ -384,14 +384,25 @@
         justify-content: flex-start;
         text-align: left;
         border: 0;
-        border-radius: 7px;
+        border-bottom: 1px solid #D3C7EC;
+        border-radius: 0;
         color: #2B1445;
-        background: #EAE4F8;
-        padding: 8px;
+        background: transparent;
+        padding: 10px 4px;
     }
     [data-testid="stSidebar"] [class*="st-key-history_"] button:hover {
-        background: #DDD4F3;
+        background: transparent;
+        border-bottom-color: #481178;
+        box-shadow: inset 0 -1px 0 #481178;
         color: #481178;
+    }
+    [data-testid="stSidebar"] [class*="st-key-history_"] button p {
+        opacity: 0.72;
+        transition: opacity 0.15s ease;
+    }
+    [data-testid="stSidebar"] [class*="st-key-history_"] button:hover p,
+    [data-testid="stSidebar"] [class*="st-key-history_"] [data-testid="stBaseButton-primary"] p {
+        opacity: 1;
     }
     [data-testid="stSidebar"] [class*="st-key-history_"] button,
     [data-testid="stSidebar"] [class*="st-key-history_"] button p,
@@ -414,7 +425,8 @@
         opacity: 0.8;
     }
     [data-testid="stSidebar"] [class*="st-key-history_"] [data-testid="stBaseButton-primary"] {
-        background: #D1C3EA;
+        background: transparent;
+        border-bottom: 1.5px solid #481178;
         color: #481178;
     }
 
@@ -642,11 +654,16 @@
     }
     [class*="st-key-sug_"] button:hover {
         background: transparent;
-        color: #7D55B8;
+        color: #481178;
     }
     [class*="st-key-sug_"] p {
         margin: 0;
         text-align: left !important;
+        opacity: 0.72;
+        transition: opacity 0.15s ease;
+    }
+    [class*="st-key-sug_"] button:hover p {
+        opacity: 1;
     }
 
     .composer-tools {
