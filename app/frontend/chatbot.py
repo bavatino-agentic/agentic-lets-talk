@@ -86,26 +86,32 @@ with st.sidebar:
     matching_chats = [chat for chat in chats if search.casefold() in chat["title"].casefold()]
     if not matching_chats:
         st.caption("No matching chats." if search else "No chats yet.")
-    for chat in matching_chats:
-        updated = datetime.fromisoformat(chat["updated_at"]).astimezone().strftime("%b %d, %Y")
-        if st.button(
-            f'{chat["title"]}  \n*{updated}*',
-            key=f'history_{chat["id"]}',
-            type="primary" if chat["id"] == st.session_state.current_chat_id else "secondary",
-            use_container_width=True,
-        ):
-            st.session_state.current_chat_id = chat["id"]
+    with st.container(key="chat_history_container"):
+        for chat in matching_chats:
+            updated = datetime.fromisoformat(chat["updated_at"]).astimezone().strftime("%b %d, %Y")
+            if st.button(
+                f'{chat["title"]}  \n*{updated}*',
+                key=f'history_{chat["id"]}',
+                type="primary" if chat["id"] == st.session_state.current_chat_id else "secondary",
+                use_container_width=True,
+            ):
+                st.session_state.current_chat_id = chat["id"]
+                st.session_state.pending_question = None
+                st.session_state.pending_category = None
+                st.session_state.chat_error = None
+                st.rerun()
+    with st.container(key="sidebar_footer"):
+        if st.button("+  New chat", use_container_width=True, key="new_chat"):
+            st.session_state.messages = []
+            st.session_state.current_chat_id = None
             st.session_state.pending_question = None
             st.session_state.pending_category = None
             st.session_state.chat_error = None
             st.rerun()
-    if st.button("+  New chat", use_container_width=True, key="new_chat"):
-        st.session_state.messages = []
-        st.session_state.current_chat_id = None
-        st.session_state.pending_question = None
-        st.session_state.pending_category = None
-        st.session_state.chat_error = None
-        st.rerun()
+        st.markdown(
+            '<div class="sidebar-copyright">Copyright © 2026 All Right Reserved</div>',
+            unsafe_allow_html=True,
+        )
 
 
 # ── Helper: call the API and render the response ──────────────────────────────
