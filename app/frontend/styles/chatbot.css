@@ -317,7 +317,7 @@
         width: 620px;
         max-width: 100%;
         text-align: center;
-        margin: 230px auto 20px;
+        margin: 64px auto 20px;
         font-size: 33.6px;
         line-height: 1.12;
         font-weight: 600;
@@ -794,7 +794,7 @@
         .quick-grid { grid-template-columns: 1fr; }
         .main-header {
             width: 100%;
-            margin-top: 120px;
+            margin-top: 48px;
             font-size: 30px;
         }
         [data-testid="stChatInput"] {
@@ -869,7 +869,7 @@
             font-size: 10px;
         }
         .main-header {
-            margin: 72px auto 16px;
+            margin: 36px auto 16px;
             font-size: 26px;
             line-height: 1.16;
         }
