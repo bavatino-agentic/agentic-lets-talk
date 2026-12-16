@@ -99,7 +99,7 @@ with st.sidebar:
         '</div>',
         unsafe_allow_html=True,
     )
-    search = st.text_input("Find a chat", placeholder="⌕  Find a chat", label_visibility="collapsed")
+    search = st.text_input("Find a chat", placeholder="Find a chat", label_visibility="collapsed")
     chats = history_call(chat_history.list_chats)
     st.markdown(
         f'<div class="chat-list-heading"><span>My chats ({len(chats)})</span></div>',
@@ -354,7 +354,7 @@ if prompt := st.chat_input("Ask Agent anything"):
     st.rerun()
 
 st.markdown(
-    '<div class="app-footer">Agents can make mistakes. Please review carefully.</div>',
+    '<div class="app-footer">The Agent could make mistakes. Please review carefully.</div>',
     unsafe_allow_html=True,
 )
 
