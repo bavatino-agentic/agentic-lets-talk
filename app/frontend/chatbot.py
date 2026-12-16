@@ -148,6 +148,10 @@ def render_answer(data):
     lat = data["latency_ms"]
     ok = data["ok"]
     with st.chat_message("assistant"):
+        st.markdown(
+            f'<span class="completion-meta">Completed in {lat} ms</span>',
+            unsafe_allow_html=True,
+        )
         st.markdown(answer)
 
         if sources:
@@ -164,9 +168,8 @@ def render_answer(data):
         c_cls = "confidence-high" if conf >= 0.7 else "confidence-low"
         flag  = "" if ok else " ⚠️ _Low confidence — verify this answer_"
         st.markdown(
-            f'<span class="answer-meta"><span class="{c_cls}">'
-            f"Confidence: {conf:.0%}</span>"
-            f"&nbsp;&nbsp;·&nbsp;&nbsp;{lat} ms{flag}</span>",
+            f'<span class="answer-meta confidence-meta"><span class="{c_cls}">'
+            f"Confidence: {conf:.0%}</span>{flag}</span>",
             unsafe_allow_html=True,
         )
 
@@ -291,6 +294,12 @@ for msg in st.session_state.messages:
                 unsafe_allow_html=True,
             )
         else:
+            if "meta" in msg:
+                st.markdown(
+                    f'<span class="completion-meta">Completed in '
+                    f'{msg["meta"].get("latency_ms", 0)} ms</span>',
+                    unsafe_allow_html=True,
+                )
             st.markdown(msg["content"])
         if msg["role"] == "assistant" and "meta" in msg:
             meta = msg["meta"]
@@ -311,9 +320,8 @@ for msg in st.session_state.messages:
             c_cls = "confidence-high" if conf >= 0.7 else "confidence-low"
             flag  = "" if ok else " ⚠️ _Low confidence — verify this answer_"
             st.markdown(
-                f'<span class="answer-meta"><span class="{c_cls}">'
-                f"Confidence: {conf:.0%}</span>"
-                f"&nbsp;&nbsp;·&nbsp;&nbsp;{lat} ms{flag}</span>",
+                f'<span class="answer-meta confidence-meta"><span class="{c_cls}">'
+                f"Confidence: {conf:.0%}</span>{flag}</span>",
                 unsafe_allow_html=True,
             )
 

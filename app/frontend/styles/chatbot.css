@@ -265,6 +265,8 @@
         max-width: 100%;
         overflow: hidden;
         text-overflow: ellipsis;
+        font-size: 0.5em;
+        opacity: 0.7;
         white-space: nowrap;
         font-size: 15.6px;
         line-height: 21.6px;
@@ -847,10 +849,17 @@
     .answer-meta {
         display: block;
         width: 100%;
-        font-size: 0.6em;
+        font-size: 0.7em;
         line-height: 1;
         text-align: right;
         opacity: 0.7;
+    }
+    [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] .completion-meta {
+        display: inline-block;
+        font-size: 0.7em !important;
+        opacity: 0.7 !important;
+        line-height: 1.2;
+        white-space: nowrap;
     }
     [data-testid="stChatMessage"]:not(:has(.user-question))
     [data-testid="stMarkdownContainer"] {
