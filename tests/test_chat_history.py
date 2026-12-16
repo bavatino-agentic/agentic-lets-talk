@@ -61,6 +61,22 @@ class ChatHistoryTests(unittest.TestCase):
         self.assertIn("Unable to access chat history", app.error[0].value)
         post.assert_not_called()
 
+    def test_suggestion_uses_its_document_category(self):
+        response = requests.Response()
+        response.status_code = 200
+        response._content = json.dumps({
+            "answer": "Product overview", "sources": ["product_overview"],
+            "confidence": 0.85, "latency_ms": 10, "ok": True,
+        }).encode()
+        app = AppTest.from_file(self.app_path).run()
+
+        with patch("requests.post", return_value=response) as post:
+            app.button(key="sug_0").click().run()
+
+        self.assertFalse(app.exception)
+        self.assertEqual(post.call_args.kwargs["json"]["category"], "product")
+        self.assertIn("Let's Talk", post.call_args.kwargs["json"]["question"])
+
 
 if __name__ == "__main__":
     unittest.main()

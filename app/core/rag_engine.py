@@ -208,7 +208,7 @@ class RAGEngine:
         context = self.format_context(retrieved)
         sources = [c["meta"]["doc_id"] for c in retrieved]
 
-        system = self.system_prompt.format(product_name="lets-talk")
+        system = self.system_prompt.format(product_name="Let's Talk")
         user   = self.user_template.format(context=context, question=question)
 
         response = self.client.chat.completions.create(

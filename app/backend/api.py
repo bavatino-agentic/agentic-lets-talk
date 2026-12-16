@@ -131,4 +131,4 @@ def health():
 
 @app.get("/categories", summary="List available filter categories")
 def categories():
-    return {"categories": ["pricing", "features", "troubleshooting"]}
+    return {"categories": ["product", "pricing", "features", "troubleshooting"]}
