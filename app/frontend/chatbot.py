@@ -261,7 +261,7 @@ def processing_request():
 # ── Welcome message (only when chat is empty and no pending question) ─────────
 if not st.session_state.messages and not st.session_state.pending_question:
     st.markdown(
-        '<div class="main-header">Hello friend,<br>Let\'s Talk!<span class="main-subtitle">Start a conversation with Assistant for instant support.<br>When needed, it will connect you with the team or create a case.</span></div>',
+        '<div class="main-header">Hello friend,<br>let\'s talk!<span class="main-subtitle">Start a conversation with Assistant for instant support.<br>When needed, it will connect you with the team or create a case.</span></div>',
         unsafe_allow_html=True,
     )
     suggestions = [
