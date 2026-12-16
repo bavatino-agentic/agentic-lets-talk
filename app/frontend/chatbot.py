@@ -178,6 +178,23 @@ if not st.session_state.messages and not st.session_state.pending_question:
         '<div class="main-header">Hello Boss,<br>how can we help?<span class="main-subtitle">Start a chat with our AI assistant for instant support.<br>When needed, it will connect you with the team or create a case.</span></div>',
         unsafe_allow_html=True,
     )
+    suggestions = [
+        ("Product", "What is Let's Talk, and how can you help me?", "product"),
+        ("Features", "What task management features does Let's Talk include?", "features"),
+        ("Pricing", "What is the difference between the Free, Pro, and Enterprise plans?", "pricing"),
+        ("Troubleshooting", "How can I troubleshoot a login issue?", "troubleshooting"),
+    ]
+    st.markdown('<div class="suggestion-list">', unsafe_allow_html=True)
+    for i, (label, question, category) in enumerate(suggestions):
+        if st.button(
+            f"•  {label}: {question}",
+            use_container_width=True,
+            key=f"sug_{i}",
+        ):
+            st.session_state.pending_question = question
+            st.session_state.pending_category = category
+            st.rerun()
+    st.markdown('</div>', unsafe_allow_html=True)
 
 # ── Display existing messages ─────────────────────────────────────────────────
 for msg in st.session_state.messages:
@@ -251,21 +268,3 @@ st.markdown(
     '<div class="app-footer">Agents can make mistakes. Please review carefully.</div>',
     unsafe_allow_html=True,
 )
-
-# ── Suggested questions (shown when chat is empty) ────────────────────────────
-if not st.session_state.messages and not st.session_state.pending_question:
-    st.markdown('<div class="suggestion-list">', unsafe_allow_html=True)
-    suggestions = [
-        ("Product", "What is Let's Talk, and how can you help me?", "product"),
-        ("Features", "What task management features does Let's Talk include?", "features"),
-        ("Pricing", "What is the difference between the Free, Pro, and Enterprise plans?", "pricing"),
-        ("Troubleshooting", "How can I troubleshoot a login issue?", "troubleshooting"),
-    ]
-    cols = st.columns(1)
-    for i, (label, question, category) in enumerate(suggestions):
-        card = cols[0].button(f"▣  {label}: {question}", use_container_width=True, key=f"sug_{i}")
-        if card:
-            st.session_state.pending_question = question
-            st.session_state.pending_category = category
-            st.rerun()
-    st.markdown('</div>', unsafe_allow_html=True)
