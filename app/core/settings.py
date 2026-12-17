@@ -9,6 +9,8 @@ load_dotenv(BASE_DIR / ".env")
 
 DATA_DIR = BASE_DIR / "data"
 EDGE_CASES_FILE = DATA_DIR / "edge_cases.json"
+POLICIES_FILE = DATA_DIR / "policies.json"
+POLICY_PROPOSALS_FILE = DATA_DIR / "policy_proposals.jsonl"
 EDGE_CASE_PROPOSALS_FILE = DATA_DIR / "edge_case_proposals.jsonl"
 DATASET_DIR = DATA_DIR / "dataset"
 PROMPTS_DIR = DATA_DIR / "prompts"

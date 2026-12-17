@@ -20,9 +20,8 @@ def confidence_for(ok: bool, retrieved_count: int) -> float:
     return 0.0
 
 
-def generate_answer(client, model: str, messages: list[dict], sources: list[str]) -> str:
-    response = client.chat.completions.create(
-        model=model,
+def generate_answer(gateway, messages: list[dict], sources: list[str]) -> str:
+    response = gateway.complete(
         messages=messages,
         max_tokens=MAX_TOKENS,
         temperature=TEMPERATURE,
@@ -30,8 +29,7 @@ def generate_answer(client, model: str, messages: list[dict], sources: list[str]
     answer = (response.choices[0].message.content or "").strip()
 
     if response.choices[0].finish_reason == "length" or not validate_answer(answer, sources):
-        response = client.chat.completions.create(
-            model=model,
+        response = gateway.complete(
             messages=[
                 *messages,
                 {

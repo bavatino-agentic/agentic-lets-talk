@@ -159,6 +159,7 @@ flowchart LR
 | Responsibility | Python module |
 |----------------|---------------|
 | Provider and local model clients | `app/core/models/` |
+| AI policy and provider gateway | `app/core/gateway/` |
 | Dataset cleaning and chunking | `app/core/rag/documents.py` |
 | Versioned prompt loading | `app/core/rag/prompts.py` |
 | Persistent vector index | `app/core/rag/indexer.py` |
@@ -175,11 +176,22 @@ category supports exact `phrases`, regular-expression `patterns`, and a single
 farewells, gratitude, motivation, disappointment, noise, and off-topic
 responses can be updated without changing Python code.
 
+AI policy enforcement is configured separately in `data/policies.json` and
+executed by `app/core/gateway/input_guard.py`. Provider access for RAG generation
+and background learning is centralized in `app/core/gateway/client.py`.
+Unmatched user input is evaluated asynchronously for possible new policy
+patterns. Proposals are stored in `data/policy_proposals.jsonl` without the raw
+question, independently judged, and applied only when confidence is at least
+`0.95`.
+
 When a question has no relevant documentation, the LLM also classifies it in a
 background thread. Candidate conversational edge cases are deduplicated into
-`data/edge_case_proposals.jsonl`; they are not activated automatically. Set a
-proposal's `approved` field to `true`, and the next query validates and adds it
-to `data/edge_cases.json`. Set it to `false` to reject it.
+`data/edge_case_proposals.jsonl`. A separate model-as-judge prompt validates the
+category, phrase fidelity, response safety, and absence of factual or account
+intent. Proposals judged valid with confidence of at least `0.90` are marked
+`approved: true`; the next query adds them to `data/edge_cases.json`. Judge
+reason and confidence remain in the queue for audit. Rejected proposals retain
+`approved: false`.
 
 Low-confidence, non-noise questions are automatically deduplicated into
 `data/review_queue.jsonl`. A maintainer can record trusted human review
@@ -309,6 +321,6 @@ Open them in Jupyter Lab or upload to Google Colab for cloud computing
 
 ```
 
-*Or upload them to Google Colab at* <colab.research.google.com>
+*Or upload them to Google Colab at* <https://colab.research.google.com/>
 
 ---

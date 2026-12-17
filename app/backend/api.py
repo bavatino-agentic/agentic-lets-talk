@@ -103,8 +103,11 @@ def query(req: QueryRequest):
 
     ms = int((time.time() - t0) * 1000)
 
-    log_query(LOG_FILE, req.question, result, ms, engine.model, req.category)
-    queue_for_review(REVIEW_FILE, req.question, result)
+    if result.get("moderated"):
+        queue_for_review(REVIEW_FILE, "[moderated input]", result)
+    else:
+        log_query(LOG_FILE, req.question, result, ms, engine.model, req.category)
+        queue_for_review(REVIEW_FILE, req.question, result)
 
     return QueryResponse(**result, latency_ms=ms)
 
