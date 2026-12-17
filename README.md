@@ -1,5 +1,5 @@
 
-# Let's Talk AI Assistant Chatbot
+# Let's Talk - AI Assistant Professional
 **A fully working RAG chatbot — runs locally with one command**
 
 Originally initialized as `genai-communication-data-platform`.
@@ -109,7 +109,7 @@ ollama pull qwen2.5:1.5b
 ### Step 5 — Launch the app
 
 ```bash
-python run.py                   #re-run anytime: .\.genai_venv\Scripts\python.exe -m uvicorn app.api:app --port 8000 
+python run.py        #re-run local server anytime: .\.genai_venv\Scripts\python.exe -m uvicorn app.api:app --port 8000 
 ```
 
 That is it. This single command:
@@ -135,15 +135,15 @@ is not retrained or fine-tuned.
 
 ```mermaid
 flowchart LR
-    A[01 Model Setup] --> B[02 Data Preparation]
-    B --> C[03 Prompts]
-    C --> D[04 Retrieval]
-    D --> E[05 RAG Pipeline]
-    E --> F[06 API]
-    F --> G[07 Evaluation]
-    G --> H[08 Observability]
-    H --> I[09 Human-in-the-Loop]
-    I -->|Reviewed corrections| G
+    A[01 Model Setup]           -->     B[02 Data Preparation]
+    B[02 Data Preparation]      -->     C[03 Prompts]
+    C[03 Prompts]               -->     D[04 Retrieval]
+    D[04 Retrieval]             -->     E[05 RAG Pipeline]
+    E[05 RAG Pipeline]          -->     F[06 API]
+    F[06 API]                   -->     G[07 Evaluation]
+    G[07 Evaluation]            -->     H[08 Observability]
+    H[08 Observability]         -->     I[09 Human-in-the-Loop]
+    I[09 Human-in-the-Loop]     -->     G[Reviewed corrections]
 ```
 
 | Step | Notebook | Run | Output |
@@ -173,7 +173,7 @@ Delete data/index_store/chroma_db and data/index_store/chunks.pkl
 
 ---
 
-## What You Will See
+## What You Will See (User Interface)
 
 The chatbot opens in your browser at <http://localhost:8501>
 
@@ -193,7 +193,7 @@ Try these:
 - Can I recover a deleted task?
 - What happens if I forget my password?
 
-The API docs are also available at <http://localhost:8000/docs>
+*The API docs are also available at* <http://localhost:8000/docs>
 
 ---
 
