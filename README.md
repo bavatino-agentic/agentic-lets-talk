@@ -90,6 +90,11 @@ LLM_MODEL=your-model-name
 The template includes Gemini values for a ready example. `LLM_API_KEY` may be
 omitted for local providers that do not require authentication.
 
+The embedding and reranking models are downloaded from Hugging Face on the
+first run. Their repositories are public, so a Hugging Face token is not
+required. If downloads are rate-limited, create a read-only token at
+<https://huggingface.co/settings/tokens> and add it to `.env` as `HF_TOKEN`.
+
 *To use Ollama instead, make sure Ollama is running and configure:*
 
 ```text
@@ -206,6 +211,7 @@ Variable | Purpose
 `LLM_API_BASE_URL` | Provider API base URL
 `LLM_API_KEY` | API key, or omit for a provider that requires no authentication
 `LLM_MODEL` | Model name exposed by the provider
+`HF_TOKEN` | Optional Hugging Face token for higher model-download rate limits
 
 ---
 

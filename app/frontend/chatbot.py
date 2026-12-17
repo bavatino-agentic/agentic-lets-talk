@@ -38,6 +38,20 @@ css_path = Path(__file__).with_name("styles") / "chatbot.css"
 st.markdown(f"<style>{css_path.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
 
 
+def render_response_header(latency_ms, confidence, ok):
+    confidence_class = "confidence-high" if confidence >= 0.7 else "confidence-low"
+    warning = "" if ok else " · Verify this answer"
+    st.markdown(
+        f'<div class="response-header">'
+        f'<span class="completion-meta">Completed in {latency_ms} ms</span>'
+        f'<span class="answer-meta confidence-meta">'
+        f'<span class="{confidence_class}">Confidence: {confidence:.0%}</span>'
+        f'{warning}</span>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
+
 def history_call(action, *args):
     try:
         return action(*args)
@@ -148,10 +162,7 @@ def render_answer(data):
     lat = data["latency_ms"]
     ok = data["ok"]
     with st.chat_message("assistant"):
-        st.markdown(
-            f'<span class="completion-meta">Completed in {lat} ms</span>',
-            unsafe_allow_html=True,
-        )
+        render_response_header(lat, conf, ok)
         st.markdown(answer)
 
         if sources:
@@ -164,14 +175,6 @@ def render_answer(data):
                 f'</div>',
                 unsafe_allow_html=True,
             )
-
-        c_cls = "confidence-high" if conf >= 0.7 else "confidence-low"
-        flag  = "" if ok else " ⚠️ _Low confidence — verify this answer_"
-        st.markdown(
-            f'<span class="answer-meta confidence-meta"><span class="{c_cls}">'
-            f"Confidence: {conf:.0%}</span>{flag}</span>",
-            unsafe_allow_html=True,
-        )
 
     save_message({
         "role":    "assistant",
@@ -295,10 +298,11 @@ for msg in st.session_state.messages:
             )
         else:
             if "meta" in msg:
-                st.markdown(
-                    f'<span class="completion-meta">Completed in '
-                    f'{msg["meta"].get("latency_ms", 0)} ms</span>',
-                    unsafe_allow_html=True,
+                meta = msg["meta"]
+                render_response_header(
+                    meta.get("latency_ms", 0),
+                    meta.get("confidence", 0),
+                    meta.get("ok", False),
                 )
             st.markdown(msg["content"])
         if msg["role"] == "assistant" and "meta" in msg:
@@ -314,17 +318,6 @@ for msg in st.session_state.messages:
                     f'</div>',
                     unsafe_allow_html=True,
                 )
-            conf  = meta.get("confidence", 0)
-            lat   = meta.get("latency_ms", 0)
-            ok    = meta.get("ok", False)
-            c_cls = "confidence-high" if conf >= 0.7 else "confidence-low"
-            flag  = "" if ok else " ⚠️ _Low confidence — verify this answer_"
-            st.markdown(
-                f'<span class="answer-meta confidence-meta"><span class="{c_cls}">'
-                f"Confidence: {conf:.0%}</span>{flag}</span>",
-                unsafe_allow_html=True,
-            )
-
 if st.session_state.chat_error:
     with st.chat_message("assistant"):
         st.error(st.session_state.chat_error)
