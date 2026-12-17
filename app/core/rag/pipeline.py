@@ -5,6 +5,11 @@ import threading
 from app.core.models.llm import get_llm_client, get_model_name
 from app.core.models.semantic import create_encoder, create_reranker
 from app.core.feedback.review import export_approved_corrections
+from app.core.gateway import AIGateway, guard_input
+from app.core.gateway.policy_learning import (
+    apply_approved_policy_cases,
+    propose_policy_case,
+)
 from app.core.rag.documents import dataset_checksum, format_context
 from app.core.rag.edge_cases import short_circuit_question
 from app.core.rag.edge_learning import apply_approved_edge_cases, propose_edge_case
@@ -18,6 +23,8 @@ from app.core.settings import (
     EDGE_CASES_FILE,
     FEEDBACK_FILE,
     LEARNED_DOCUMENT,
+    POLICY_PROPOSALS_FILE,
+    POLICIES_FILE,
 )
 
 
@@ -28,6 +35,7 @@ class RAGPipeline:
         self.reranker = create_reranker()
         self.client = get_llm_client()
         self.model = get_model_name()
+        self.gateway = AIGateway(self.client, self.model)
         self.system_prompt, self.user_template = load_prompts()
         self.chunks, self.database, self.collection = load_or_build_index(self.encoder)
         self.retriever = Retriever(self.collection, self.encoder, self.reranker)
@@ -56,7 +64,11 @@ class RAGPipeline:
         return self.retriever.retrieve(query, category)
 
     def query(self, question: str, category: str | None = None) -> dict:
+        apply_approved_policy_cases(POLICY_PROPOSALS_FILE, POLICIES_FILE)
         apply_approved_edge_cases(EDGE_CASE_PROPOSALS_FILE, EDGE_CASES_FILE)
+        moderation = guard_input(question)
+        if moderation:
+            return moderation
         instant_response = short_circuit_question(question)
         if instant_response:
             return instant_response
@@ -64,7 +76,7 @@ class RAGPipeline:
         retrieved = self.retrieve(question, category)
         if not retrieved:
             threading.Thread(
-                target=self._propose_edge_case,
+                target=self._learn_unmatched_input,
                 args=(question,),
                 daemon=True,
             ).start()
@@ -93,7 +105,7 @@ class RAGPipeline:
                 ),
             },
         ]
-        answer = generate_answer(self.client, self.model, messages, sources)
+        answer = generate_answer(self.gateway, messages, sources)
         ok = validate_answer(answer, sources)
         return {
             "answer": answer,
@@ -102,18 +114,18 @@ class RAGPipeline:
             "confidence": confidence_for(ok, len(retrieved)),
         }
 
-    def _propose_edge_case(self, question: str) -> None:
+    def _learn_unmatched_input(self, question: str) -> None:
         try:
-            propose_edge_case(
-                self.client,
-                self.model,
-                question,
-                EDGE_CASE_PROPOSALS_FILE,
-            )
+            if not propose_policy_case(self.gateway, question, POLICY_PROPOSALS_FILE):
+                propose_edge_case(
+                    self.gateway,
+                    question,
+                    EDGE_CASE_PROPOSALS_FILE,
+                )
         except Exception as exc:
             from app.core.issue_logging import get_issue_logger
 
             get_issue_logger().error(
-                "Background edge-case learning failed: %s",
+                "Background input learning failed: %s",
                 type(exc).__name__,
             )

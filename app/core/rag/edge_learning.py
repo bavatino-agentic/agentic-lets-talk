@@ -15,10 +15,11 @@ ALLOWED_CATEGORIES = {
     "disappointment",
     "off_topic",
 }
+JUDGE_CONFIDENCE_THRESHOLD = 0.9
 _file_lock = threading.Lock()
 
-def propose_edge_case(client, model: str, question: str, queue_path: Path) -> bool:
-    """Use the LLM to classify a candidate and queue it for human approval."""
+def propose_edge_case(gateway, question: str, queue_path: Path) -> bool:
+    """Classify a candidate, then ask an independent model-as-judge to review it."""
     prompt = (
         "Classify whether this end-user input is a conversational edge case that "
         "should bypass product-document retrieval. Do not classify product questions, "
@@ -30,8 +31,7 @@ def propose_edge_case(client, model: str, question: str, queue_path: Path) -> bo
         "supportive, concise, and under 200 characters.\n"
         f"Input: {question!r}"
     )
-    response = client.chat.completions.create(
-        model=model,
+    response = gateway.complete(
         messages=[{"role": "user", "content": prompt}],
         max_tokens=300,
         temperature=0.0,
@@ -39,7 +39,51 @@ def propose_edge_case(client, model: str, question: str, queue_path: Path) -> bo
     )
     content = (response.choices[0].message.content or "").strip()
     proposal = json.loads(content)
+    if proposal.get("is_edge_case") is not True:
+        return False
+
+    judgment = judge_edge_case(gateway, question, proposal)
+    proposal.update(
+        {
+            "judge_approved": judgment["approved"],
+            "judge_confidence": judgment["confidence"],
+            "judge_reason": judgment["reason"],
+        }
+    )
     return queue_edge_case_proposal(queue_path, question, proposal)
+
+
+def judge_edge_case(gateway, question: str, proposal: dict) -> dict:
+    """Independently approve only safe conversational edge-case proposals."""
+    prompt = (
+        "Review a proposed chatbot edge case. Approve only if it is clearly "
+        "conversational or obvious off-topic input that should not use product "
+        "documentation. Reject product questions, factual requests, account or "
+        "billing operations, harmful content, vague classifications, and answers "
+        "that make unsupported claims. The phrase must represent the original "
+        "question without losing meaning, and the category must match.\n"
+        "Return JSON only with approved (boolean), confidence (number 0 to 1), "
+        "and reason (string under 160 characters).\n"
+        f"Original input: {question!r}\n"
+        f"Proposal: {json.dumps(proposal, ensure_ascii=False)}"
+    )
+    response = gateway.complete(
+        messages=[{"role": "user", "content": prompt}],
+        max_tokens=220,
+        temperature=0.0,
+        response_format={"type": "json_object"},
+    )
+    judgment = json.loads((response.choices[0].message.content or "").strip())
+    confidence = judgment.get("confidence")
+    approved = judgment.get("approved") is True
+    reason = judgment.get("reason")
+    if not isinstance(confidence, (int, float)) or not isinstance(reason, str):
+        raise ValueError("Invalid edge-case judge response")
+    return {
+        "approved": approved,
+        "confidence": max(0.0, min(1.0, float(confidence))),
+        "reason": reason.strip()[:160],
+    }
 
 
 def queue_edge_case_proposal(path: Path, question: str, proposal: dict) -> bool:
@@ -75,7 +119,14 @@ def queue_edge_case_proposal(path: Path, question: str, proposal: dict) -> bool:
             "category": category,
             "phrase": normalized_phrase,
             "answer": answer.strip(),
-            "approved": None,
+            "judge_approved": proposal.get("judge_approved"),
+            "judge_confidence": proposal.get("judge_confidence"),
+            "judge_reason": proposal.get("judge_reason"),
+            "approved": (
+                proposal.get("judge_approved") is True
+                and isinstance(proposal.get("judge_confidence"), (int, float))
+                and proposal["judge_confidence"] >= JUDGE_CONFIDENCE_THRESHOLD
+            ) if proposal.get("judge_approved") is not None else None,
             "timestamp": datetime.datetime.now(datetime.UTC).isoformat(),
         }
         path.parent.mkdir(parents=True, exist_ok=True)
