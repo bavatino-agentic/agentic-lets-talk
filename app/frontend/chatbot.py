@@ -157,7 +157,7 @@ with st.sidebar:
                 st.session_state.chat_error = None
                 st.rerun()
     with st.container(key="sidebar_footer"):
-        if st.button("New conversation 💬", use_container_width=True, key="new_chat"):
+        if st.button("New conversation", use_container_width=True, key="new_chat", icon=":material/comment:"):
             if st.session_state.active_request:
                 stop_request()
             st.session_state.messages = []
