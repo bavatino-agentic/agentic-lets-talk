@@ -50,13 +50,13 @@ llm_base_url = os.environ.get("LLM_API_BASE_URL")
 llm_model = os.environ.get("LLM_MODEL")
 if not llm_base_url or not llm_model:
     issue_logger.error("Launcher configuration is incomplete: LLM_API_BASE_URL or LLM_MODEL missing")
-    print()
-    print("ERROR: LLM API configuration is incomplete.")
-    print()
-    print("Set LLM_API_BASE_URL and LLM_MODEL in .env:")
-    print("  LLM_API_BASE_URL=https://your-provider.example/v1")
-    print("  LLM_API_KEY=your_api_key_here")
-    print("  LLM_MODEL=your-model-name")
+    print(
+        "\nERROR: LLM API configuration is incomplete."
+        + "Set LLM_API_BASE_URL and LLM_MODEL in .env:"
+        + "  LLM_API_BASE_URL=https://your-provider.example/v1"
+        + "  LLM_API_KEY=your_api_key_here"
+        + "  LLM_MODEL=your-model-name"
+    )
     sys.exit(1)
 
 # ── Configuration ─────────────────────────────────────────────────────────────
@@ -65,12 +65,9 @@ STREAMLIT_PORT = 8501
 API_URL        = f"http://localhost:{API_PORT}"
 FRONTEND_URL   = f"http://localhost:{STREAMLIT_PORT}"
 
-print()
-print("=" * 55)
+print("\n" +"=" * 55)
 print("  Let's Talk - Intelligent Assistant Professional")
-print("=" * 55)
-print()
-
+print("=" * 55 + "\n")
 
 def run_api():
     """Start the FastAPI backend."""
@@ -135,14 +132,12 @@ ui_thread.start()
 
 # ── Wait a moment then open browser ──────────────────────────────────────────
 time.sleep(4)
-print()
-print("=" * 55)
+print("\n"+ "=" * 55)
 print(f"  Chatbot:  {FRONTEND_URL}")
 print(f"  API docs: {API_URL}/docs")
-print()
-print("  Press Ctrl+C to stop.")
-print("=" * 55)
-print()
+print("\n     *Press Ctrl+C to stop.")
+print("=" * 55 + "\n")
+
 
 webbrowser.open(FRONTEND_URL)
 
@@ -151,5 +146,4 @@ try:
     while True:
         time.sleep(1)
 except KeyboardInterrupt:
-    print()
-    print("Shutting down. Goodbye.")
+    print("\nShutting down. Goodbye.")

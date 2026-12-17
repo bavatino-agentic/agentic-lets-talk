@@ -1,0 +1,58 @@
+"""Persistent vector-index construction and loading."""
+
+import pickle
+import shutil
+from pathlib import Path
+
+import chromadb
+
+from app.core.rag.documents import dataset_checksum, load_chunks
+from app.core.settings import (
+    CHECKSUM_PATH,
+    CHROMA_PATH,
+    CHUNKS_PATH,
+    COLLECTION_NAME,
+)
+
+
+def load_or_build_index(encoder):
+    checksum = f"{dataset_checksum()}:{COLLECTION_NAME}"
+    saved_checksum = CHECKSUM_PATH.read_text().strip() if CHECKSUM_PATH.exists() else ""
+
+    if checksum == saved_checksum and CHUNKS_PATH.exists():
+        print("Loading existing index from disk...")
+        chunks = pickle.loads(CHUNKS_PATH.read_bytes())
+        database = chromadb.PersistentClient(path=CHROMA_PATH)
+        collection = database.get_collection(COLLECTION_NAME)
+        print(f"Index loaded — {len(chunks)} chunks.")
+        return chunks, database, collection
+
+    print("Building index (first run or dataset changed)...")
+    chunks = load_chunks()
+    if Path(CHROMA_PATH).exists():
+        shutil.rmtree(CHROMA_PATH)
+
+    database = chromadb.PersistentClient(path=CHROMA_PATH)
+    collection = database.get_or_create_collection(COLLECTION_NAME)
+    texts = [chunk["text"] for chunk in chunks]
+    ids = [f"{chunk['doc_id']}_{chunk['chunk_idx']}" for chunk in chunks]
+    metadatas = [
+        {key: value for key, value in chunk.items() if key != "text"}
+        for chunk in chunks
+    ]
+
+    print(f"Embedding {len(texts)} chunks...")
+    embeddings = encoder.encode(texts, show_progress_bar=True).tolist()
+    collection.add(documents=texts, embeddings=embeddings, ids=ids, metadatas=metadatas)
+
+    CHUNKS_PATH.write_bytes(pickle.dumps(chunks))
+    CHECKSUM_PATH.write_text(checksum)
+    print("Index built and saved to disk.")
+    return chunks, database, collection
+
+
+if __name__ == "__main__":
+    from app.core.models.semantic import create_encoder
+
+    chunks, _, _ = load_or_build_index(create_encoder())
+    print(f"Index ready with {len(chunks)} chunks.")

@@ -5,12 +5,13 @@ Serves the RAG pipeline over HTTP.
 Run with: python run.py  (or directly: uvicorn app.backend.api:app --port 8000)
 """
 
-import time, json, datetime
+import time
 from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from app.core.issue_logging import get_issue_logger
+from app.core.observability.queries import log_query
 from app.core.rag_engine import get_engine
 from openai import APIConnectionError, APIStatusError
 from typing import Optional
@@ -100,20 +101,7 @@ def query(req: QueryRequest):
 
     ms = int((time.time() - t0) * 1000)
 
-    # Log every request
-    log = {
-        "ts":         datetime.datetime.utcnow().isoformat() + "Z",
-        "question":   req.question,
-        "category":   req.category,
-        "answer":     result["answer"][:300],
-        "sources":    result["sources"],
-        "ok":         result["ok"],
-        "confidence": result["confidence"],
-        "latency_ms": ms,
-        "model":      engine.model,
-    }
-    with open(LOG_FILE, "a", encoding="utf-8") as f:
-        f.write(json.dumps(log) + "\n")
+    log_query(LOG_FILE, req.question, result, ms, engine.model, req.category)
 
     return QueryResponse(**result, latency_ms=ms)
 
