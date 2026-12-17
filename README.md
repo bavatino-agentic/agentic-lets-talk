@@ -309,6 +309,6 @@ Open them in Jupyter Lab or upload to Google Colab for cloud computing
 
 ```
 
-*Or upload them to Google Colab at* <colab.research.google.com>
+*Or upload them to Google Colab at* <https://colab.research.google.com/>
 
 ---
