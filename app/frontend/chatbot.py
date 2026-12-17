@@ -350,7 +350,7 @@ if st.session_state.pending_question:
     st.rerun()
 
 # ── Chat input (typed questions) ──────────────────────────────────────────────
-if prompt := st.chat_input("Ask Agent anything"):
+if prompt := st.chat_input("Ask anything..."):
     st.session_state.chat_error = None
     save_message({"role": "user", "content": prompt})
     with st.chat_message("user"):
