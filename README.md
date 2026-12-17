@@ -1,5 +1,5 @@
 
-# Let's Talk AI Assistant Chatbot
+# Let's Talk - AI Assistant Professional
 **A fully working RAG chatbot — runs locally with one command**
 
 Originally initialized as `genai-communication-data-platform`.
@@ -40,22 +40,57 @@ lets-talk/
 
 ## Quickstart — 5 Steps
 
-### Step 1 — Set up an LLM API
+### Step 1 — Create a virtual environment
 
-Configure any OpenAI-compatible LLM API in `.env`:
+Open a terminal (in VS Code: Terminal -> New Terminal) and run:
 
-```text
-LLM_API_BASE_URL=https://your-provider.example/v1
-LLM_API_KEY=your_api_key_here
-LLM_MODEL=your-model-name
+```bash
+python -m venv .genai_venv                  # py -m venv .genai_venv
+source .genai_venv/bin/activate             # Windows: .genai_venv\Scripts\activate
+```
+
+You should see (genai_env) at the start of the prompt.
+
+---
+
+### Step 2 — Install dependencies and libraries
+
+```bash
+pip install -r requirements.txt                 # This takes 3-5 minutes on first run.
+```
+
+---
+
+### Step 3 — Create your .env file
+
+- Copy `.env.example` to `.env`.
+- Set `LLM_API_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL`.
+- Change `LLM_MODEL` to use any model exposed by the configured provider.
+
+```powershell
+Copy-Item .env.example .env
 ```
 
 Do not commit `.env`; use `.env.example` as the template.
 
+---
+
+### Step 4 — Set up an LLM API
+
+**Configure an AI Model-compatible LLM API (cloud or local) in `.env`**
+
+Get the LLM Model API Key from the provider and set `.evn`
+
+```text
+LLM_API_BASE_URL=https://your-ai-model-provider.example/v1
+LLM_API_KEY=your_api_key_here
+LLM_MODEL=your-model-name
+```
+
 The template includes Gemini values for a ready example. `LLM_API_KEY` may be
 omitted for local providers that do not require authentication.
 
-To use Ollama instead, make sure Ollama is running and configure:
+*To use Ollama instead, make sure Ollama is running and configure:*
 
 ```text
 LLM_API_BASE_URL=http://localhost:11434/v1
@@ -71,43 +106,10 @@ ollama pull qwen2.5:1.5b
 
 ---
 
-### Step 2 — Create a virtual environment
-
-Open a terminal (in VS Code: Terminal -> New Terminal) and run:
-
-```bash
-python -m venv .genai_venv                  # py -m venv .genai_venv
-source .genai_venv/bin/activate             # Windows: .genai_venv\Scripts\activate
-```
-
-You should see (genai_env) at the start of the prompt.
-
----
-
-### Step 3 — Install dependencies
-
-```bash
-pip install -r requirements.txt                 # This takes 3-5 minutes on first run.
-```
-
----
-
-### Step 4 — Create your .env file
-
-- Copy `.env.example` to `.env`.
-- Set `LLM_API_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL`.
-- Change `LLM_MODEL` to use any model exposed by the configured provider.
-
-```powershell
-Copy-Item .env.example .env
-```
-
----
-
 ### Step 5 — Launch the app
 
 ```bash
-python run.py                   #re-run anytime: .\.genai_venv\Scripts\python.exe -m uvicorn app.api:app --port 8000 
+python run.py        #re-run local server anytime: .\.genai_venv\Scripts\python.exe -m uvicorn app.api:app --port 8000 
 ```
 
 That is it. This single command:
@@ -133,15 +135,15 @@ is not retrained or fine-tuned.
 
 ```mermaid
 flowchart LR
-    A[01 Model Setup] --> B[02 Data Preparation]
-    B --> C[03 Prompts]
-    C --> D[04 Retrieval]
-    D --> E[05 RAG Pipeline]
-    E --> F[06 API]
-    F --> G[07 Evaluation]
-    G --> H[08 Observability]
-    H --> I[09 Human-in-the-Loop]
-    I -->|Reviewed corrections| G
+    A[01 Model Setup]           -->     B[02 Data Preparation]
+    B[02 Data Preparation]      -->     C[03 Prompts]
+    C[03 Prompts]               -->     D[04 Retrieval]
+    D[04 Retrieval]             -->     E[05 RAG Pipeline]
+    E[05 RAG Pipeline]          -->     F[06 API]
+    F[06 API]                   -->     G[07 Evaluation]
+    G[07 Evaluation]            -->     H[08 Observability]
+    H[08 Observability]         -->     I[09 Human-in-the-Loop]
+    I[09 Human-in-the-Loop]     -->     G[Reviewed corrections]
 ```
 
 | Step | Notebook | Run | Output |
@@ -171,7 +173,7 @@ Delete data/index_store/chroma_db and data/index_store/chunks.pkl
 
 ---
 
-## What You Will See
+## What You Will See (User Interface)
 
 The chatbot opens in your browser at <http://localhost:8501>
 
@@ -191,7 +193,7 @@ Try these:
 - Can I recover a deleted task?
 - What happens if I forget my password?
 
-The API docs are also available at <http://localhost:8000/docs>
+*The API docs are also available at* <http://localhost:8000/docs>
 
 ---
 
