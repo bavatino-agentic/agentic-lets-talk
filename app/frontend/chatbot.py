@@ -99,7 +99,7 @@ with st.sidebar:
         '</div>',
         unsafe_allow_html=True,
     )
-    search = st.text_input("Find a chat", placeholder="Find a chat", label_visibility="collapsed")
+    search = st.text_input("Find a conversation", placeholder="Find a conversation", label_visibility="collapsed")
     chats = history_call(chat_history.list_chats)
     st.markdown(
         f'<div class="chat-list-heading"><span>My chats ({len(chats)})</span></div>',
@@ -148,6 +148,10 @@ def render_answer(data):
     lat = data["latency_ms"]
     ok = data["ok"]
     with st.chat_message("assistant"):
+        st.markdown(
+            f'<span class="completion-meta">Completed in {lat} ms</span>',
+            unsafe_allow_html=True,
+        )
         st.markdown(answer)
 
         if sources:
@@ -164,9 +168,8 @@ def render_answer(data):
         c_cls = "confidence-high" if conf >= 0.7 else "confidence-low"
         flag  = "" if ok else " ⚠️ _Low confidence — verify this answer_"
         st.markdown(
-            f'<span class="answer-meta"><span class="{c_cls}">'
-            f"Confidence: {conf:.0%}</span>"
-            f"&nbsp;&nbsp;·&nbsp;&nbsp;{lat} ms{flag}</span>",
+            f'<span class="answer-meta confidence-meta"><span class="{c_cls}">'
+            f"Confidence: {conf:.0%}</span>{flag}</span>",
             unsafe_allow_html=True,
         )
 
@@ -261,7 +264,7 @@ def processing_request():
 # ── Welcome message (only when chat is empty and no pending question) ─────────
 if not st.session_state.messages and not st.session_state.pending_question:
     st.markdown(
-        '<div class="main-header">Hello friend,<br>Let\'s Talk!<span class="main-subtitle">Start a conversation with Assistant for instant support.<br>When needed, it will connect you with the team or create a case.</span></div>',
+        '<div class="main-header">Hello friend,<br>let\'s talk!<span class="main-subtitle">Start a conversation with Assistant for instant support.<br>When needed, it will connect you with the team or create a case.</span></div>',
         unsafe_allow_html=True,
     )
     suggestions = [
@@ -291,6 +294,12 @@ for msg in st.session_state.messages:
                 unsafe_allow_html=True,
             )
         else:
+            if "meta" in msg:
+                st.markdown(
+                    f'<span class="completion-meta">Completed in '
+                    f'{msg["meta"].get("latency_ms", 0)} ms</span>',
+                    unsafe_allow_html=True,
+                )
             st.markdown(msg["content"])
         if msg["role"] == "assistant" and "meta" in msg:
             meta = msg["meta"]
@@ -311,9 +320,8 @@ for msg in st.session_state.messages:
             c_cls = "confidence-high" if conf >= 0.7 else "confidence-low"
             flag  = "" if ok else " ⚠️ _Low confidence — verify this answer_"
             st.markdown(
-                f'<span class="answer-meta"><span class="{c_cls}">'
-                f"Confidence: {conf:.0%}</span>"
-                f"&nbsp;&nbsp;·&nbsp;&nbsp;{lat} ms{flag}</span>",
+                f'<span class="answer-meta confidence-meta"><span class="{c_cls}">'
+                f"Confidence: {conf:.0%}</span>{flag}</span>",
                 unsafe_allow_html=True,
             )
 
@@ -354,7 +362,7 @@ if prompt := st.chat_input("Ask Agent anything"):
     st.rerun()
 
 st.markdown(
-    '<div class="app-footer">The Agent could make mistakes. Please review carefully.</div>',
+    '<div class="app-footer">The Agent could make mistakes. Please verify carefully.</div>',
     unsafe_allow_html=True,
 )
 
