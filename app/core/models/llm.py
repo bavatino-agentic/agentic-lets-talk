@@ -2,13 +2,7 @@
 
 import os
 
-from dotenv import load_dotenv
 from openai import OpenAI
-
-from app.core.settings import BASE_DIR
-
-
-load_dotenv(BASE_DIR / ".env")
 
 
 def get_llm_client() -> OpenAI:

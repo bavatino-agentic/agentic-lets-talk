@@ -2,8 +2,11 @@
 
 from pathlib import Path
 
+from dotenv import load_dotenv
 
 BASE_DIR = Path(__file__).resolve().parents[2]
+load_dotenv(BASE_DIR / ".env")
+
 DATA_DIR = BASE_DIR / "data"
 DATASET_DIR = DATA_DIR / "dataset"
 PROMPTS_DIR = DATA_DIR / "prompts"
