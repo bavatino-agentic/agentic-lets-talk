@@ -615,6 +615,11 @@
         visibility: hidden;
         pointer-events: none;
     }
+    .processing-caption {
+        font-size: 0.7em;
+        line-height: 1.2;
+        opacity: 0.7;
+    }
     [data-testid="stSidebar"] .st-key-stop_request,
     .st-key-stop_request {
         position: fixed;
@@ -854,17 +859,14 @@
     .response-header {
         display: flex;
         align-items: center;
-        justify-content: space-between;
-        gap: 16px;
         width: 100%;
     }
     .answer-meta {
-        display: inline-block;
-        flex: 0 0 auto;
-        width: auto;
+        display: block;
+        width: 100%;
         font-size: 0.7em;
         line-height: 1;
-        text-align: right;
+        text-align: left;
         opacity: 0.7;
     }
     [data-testid="stChatMessage"] [data-testid="stMarkdownContainer"] .completion-meta {
@@ -887,17 +889,6 @@
         gap: 4px !important;
     }
     [data-testid="stChatMessage"]:not(:has(.user-question))
-    [data-testid="stElementContainer"]:has(.sources-meta) {
-        margin-top: 4px;
-        margin-bottom: 0;
-        padding-top: 10px;
-        border-top: 1px solid rgba(196, 179, 227, 0.55);
-    }
-    [data-testid="stChatMessage"]:not(:has(.user-question))
-    [data-testid="stElementContainer"]:has(.sources-meta) p {
-        margin-bottom: 0;
-    }
-    [data-testid="stChatMessage"]:not(:has(.user-question))
     [data-testid="stElementContainer"]:has(.response-header) {
         width: 100%;
         margin-bottom: 0;
@@ -905,6 +896,18 @@
     [data-testid="stChatMessage"]:not(:has(.user-question))
     [data-testid="stElementContainer"]:has(.response-header) p {
         width: 100%;
+        margin-bottom: 0;
+    }
+    [data-testid="stChatMessage"]:not(:has(.user-question))
+    [data-testid="stElementContainer"]:has(.answer-meta) {
+        margin-top: 4px;
+        margin-bottom: 0;
+        width: 100%;
+        padding-top: 10px;
+        border-top: 1px solid rgba(196, 179, 227, 0.55);
+    }
+    [data-testid="stChatMessage"]:not(:has(.user-question))
+    [data-testid="stElementContainer"]:has(.answer-meta) p {
         margin-bottom: 0;
     }
     .confidence-high { color: #1e8c3a; font-weight: 500; }

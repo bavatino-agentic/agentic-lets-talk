@@ -67,7 +67,7 @@ FRONTEND_URL   = f"http://localhost:{STREAMLIT_PORT}"
 
 print()
 print("=" * 55)
-print("  lets-talk Support Chatbot")
+print("  Let's Talk - Intelligent Assistant Professional")
 print("=" * 55)
 print()
 
