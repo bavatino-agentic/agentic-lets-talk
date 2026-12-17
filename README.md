@@ -169,6 +169,26 @@ flowchart LR
 | Query observability | `app/core/observability/queries.py` |
 | Human review and feedback | `app/core/feedback/review.py` |
 
+Conversational edge cases are configured in `data/edge_cases.json`. Each
+category supports exact `phrases`, regular-expression `patterns`, and a single
+`answer`. The file is reloaded automatically when it changes, so greetings,
+farewells, gratitude, motivation, disappointment, noise, and off-topic
+responses can be updated without changing Python code.
+
+When a question has no relevant documentation, the LLM also classifies it in a
+background thread. Candidate conversational edge cases are deduplicated into
+`data/edge_case_proposals.jsonl`; they are not activated automatically. Set a
+proposal's `approved` field to `true`, and the next query validates and adds it
+to `data/edge_cases.json`. Set it to `false` to reject it.
+
+Low-confidence, non-noise questions are automatically deduplicated into
+`data/review_queue.jsonl`. A maintainer can record trusted human review
+decisions with `save_feedback()` in `app/core/feedback/review.py`. Reviewed
+edits are stored in `data/feedback.jsonl` and exported into
+`data/dataset/product/reviewed_answers.txt`. The next query detects the change
+and refreshes the vector index, so approved corrections become retrievable
+without restarting the application.
+
 ### Execution Instructions
 
 1. Configure the provider values in `.env`.

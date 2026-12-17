@@ -1,11 +1,12 @@
 Let's Talk - Product Overview
 
-Let's Talk is a task and team collaboration platform for planning work, assigning responsibilities, tracking progress, and organizing project information. It provides boards, lists, and calendar views for tasks, along with due dates, priorities, dependencies, comments, attachments, subtasks, custom fields, and time tracking.
+Let's Talk is an Agentic Platform for planning work, assigning responsibilities, tracking progress, and organizing project information. It provides boards, lists, and calendar views for tasks, along with due dates, priorities, dependencies, comments, attachments, subtasks, custom fields, and time tracking.
 
 Teams can collaborate in shared workspaces, receive task notifications, connect external tools, and review reporting dashboards. Available integrations include Slack, GitHub, Jira, Salesforce, HubSpot, Zapier, Google Calendar, and Outlook Calendar, subject to the plan associated with each integration.
 
 Let's Talk offers Free, Pro, and Enterprise plans. Plan availability affects project limits, storage, integrations, security features, support, and API access.
 
-BAVATINO Intelligent Assistant is the support assistant for Let's Talk. It helps users find answers in the product's documentation about features, pricing, plans, integrations, and troubleshooting. It retrieves relevant documentation, writes an answer from that information, and identifies the source document used for the response.
+Bavatino is the support assistant for Let's Talk. It helps users find answers in the product's documentation about features, pricing, plans, integrations, and troubleshooting. It retrieves relevant documentation, writes an answer from that information, and identifies the source document used for the response.
 
 The assistant can explain how Let's Talk works and help users locate support information. It does not directly modify workspaces, accounts, tasks, subscriptions, or integration settings. If documentation does not contain an answer, the assistant should state that the information is unavailable rather than inventing a response.
+

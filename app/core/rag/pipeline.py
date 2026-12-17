@@ -1,12 +1,24 @@
 """Composable end-to-end RAG pipeline."""
 
+import threading
+
 from app.core.models.llm import get_llm_client, get_model_name
 from app.core.models.semantic import create_encoder, create_reranker
-from app.core.rag.documents import format_context
+from app.core.feedback.review import export_approved_corrections
+from app.core.rag.documents import dataset_checksum, format_context
+from app.core.rag.edge_cases import short_circuit_question
+from app.core.rag.edge_learning import apply_approved_edge_cases, propose_edge_case
 from app.core.rag.generation import confidence_for, generate_answer, validate_answer
 from app.core.rag.indexer import load_or_build_index
 from app.core.rag.prompts import load_prompts
 from app.core.rag.retriever import Retriever
+from app.core.settings import (
+    COLLECTION_NAME,
+    EDGE_CASE_PROPOSALS_FILE,
+    EDGE_CASES_FILE,
+    FEEDBACK_FILE,
+    LEARNED_DOCUMENT,
+)
 
 
 class RAGPipeline:
@@ -19,16 +31,49 @@ class RAGPipeline:
         self.system_prompt, self.user_template = load_prompts()
         self.chunks, self.database, self.collection = load_or_build_index(self.encoder)
         self.retriever = Retriever(self.collection, self.encoder, self.reranker)
+        self.index_checksum = f"{dataset_checksum()}:{COLLECTION_NAME}"
+        self.refresh_lock = threading.Lock()
         print(f"RAG engine ready — {len(self.chunks)} chunks, model: {self.model}")
 
+    def refresh_knowledge(self) -> None:
+        with self.refresh_lock:
+            export_approved_corrections(FEEDBACK_FILE, LEARNED_DOCUMENT)
+            self.system_prompt, self.user_template = load_prompts()
+            current_checksum = f"{dataset_checksum()}:{COLLECTION_NAME}"
+            if current_checksum == self.index_checksum:
+                return
+
+            self.chunks, self.database, self.collection = load_or_build_index(self.encoder)
+            self.retriever = Retriever(
+                self.collection,
+                self.encoder,
+                self.reranker,
+            )
+            self.index_checksum = current_checksum
+
     def retrieve(self, query: str, category: str | None = None) -> list[dict]:
+        self.refresh_knowledge()
         return self.retriever.retrieve(query, category)
 
     def query(self, question: str, category: str | None = None) -> dict:
+        apply_approved_edge_cases(EDGE_CASE_PROPOSALS_FILE, EDGE_CASES_FILE)
+        instant_response = short_circuit_question(question)
+        if instant_response:
+            return instant_response
+
         retrieved = self.retrieve(question, category)
         if not retrieved:
+            threading.Thread(
+                target=self._propose_edge_case,
+                args=(question,),
+                daemon=True,
+            ).start()
             return {
-                "answer": "I don't have information on that in the documentation.",
+                "answer": (
+                    "I couldn't find a clear match in the Let's Talk memory or data platform. "
+                    "Try asking about a feature, plan, integration, or "
+                    "troubleshooting issue, or rephrase your question."
+                ),
                 "sources": [],
                 "ok": False,
                 "confidence": 0.0,
@@ -56,3 +101,19 @@ class RAGPipeline:
             "ok": ok,
             "confidence": confidence_for(ok, len(retrieved)),
         }
+
+    def _propose_edge_case(self, question: str) -> None:
+        try:
+            propose_edge_case(
+                self.client,
+                self.model,
+                question,
+                EDGE_CASE_PROPOSALS_FILE,
+            )
+        except Exception as exc:
+            from app.core.issue_logging import get_issue_logger
+
+            get_issue_logger().error(
+                "Background edge-case learning failed: %s",
+                type(exc).__name__,
+            )

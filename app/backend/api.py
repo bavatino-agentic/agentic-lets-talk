@@ -11,8 +11,10 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
 from app.core.issue_logging import get_issue_logger
+from app.core.feedback.review import queue_for_review
 from app.core.observability.queries import log_query
 from app.core.rag_engine import get_engine
+from app.core.settings import REVIEW_FILE
 from openai import APIConnectionError, APIStatusError
 from typing import Optional
 
@@ -102,6 +104,7 @@ def query(req: QueryRequest):
     ms = int((time.time() - t0) * 1000)
 
     log_query(LOG_FILE, req.question, result, ms, engine.model, req.category)
+    queue_for_review(REVIEW_FILE, req.question, result)
 
     return QueryResponse(**result, latency_ms=ms)
 

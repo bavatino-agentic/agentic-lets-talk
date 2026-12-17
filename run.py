@@ -66,7 +66,7 @@ API_URL        = f"http://localhost:{API_PORT}"
 FRONTEND_URL   = f"http://localhost:{STREAMLIT_PORT}"
 
 print("\n" +"=" * 55)
-print("  Let's Talk - Intelligent Assistant Professional")
+print("  Let's Talk - Intelligent Professional Assistant")
 print("=" * 55 + "\n")
 
 def run_api():
@@ -146,4 +146,4 @@ try:
     while True:
         time.sleep(1)
 except KeyboardInterrupt:
-    print("\nShutting down. Goodbye.")
+    print("\nShutting down. See you next time.")

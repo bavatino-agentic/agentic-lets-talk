@@ -1,6 +1,6 @@
 """Semantic retrieval and cross-encoder reranking."""
 
-from app.core.settings import TOP_K, TOP_K_RETRIEVE
+from app.core.settings import MIN_RERANK_SCORE, TOP_K, TOP_K_RETRIEVE
 
 
 class Retriever:
@@ -28,4 +28,6 @@ class Retriever:
             [(query, candidate["text"]) for candidate in candidates]
         )
         ranked = sorted(zip(scores, candidates), key=lambda pair: pair[0], reverse=True)
-        return [candidate for _, candidate in ranked[:TOP_K]]
+        if not ranked or float(ranked[0][0]) < MIN_RERANK_SCORE:
+            return []
+        return [candidate for score, candidate in ranked[:TOP_K] if float(score) >= MIN_RERANK_SCORE]

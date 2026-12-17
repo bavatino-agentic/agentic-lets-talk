@@ -6,13 +6,32 @@ from types import SimpleNamespace
 from unittest.mock import Mock
 
 from app.core.evaluation.runner import evaluate_correctness, evaluate_retrieval
-from app.core.feedback.review import feedback_to_golden, queue_for_review, save_feedback
+from app.core.feedback.review import (
+    export_approved_corrections,
+    feedback_to_golden,
+    queue_for_review,
+    save_feedback,
+)
 from app.core.observability.queries import log_query
 from app.core.rag.generation import confidence_for, generate_answer, validate_answer
+from app.core.rag.edge_cases import short_circuit_question
+from app.core.rag.edge_learning import (
+    apply_approved_edge_cases,
+    queue_edge_case_proposal,
+)
 from app.core.rag.retriever import Retriever
 
 
 class GenerationTests(unittest.TestCase):
+    def test_common_conversation_bypasses_retrieval(self):
+        self.assertIn("Ask me", short_circuit_question("Hello!")["answer"])
+        self.assertIn("Goodbye", short_circuit_question("See you later!")["answer"])
+        self.assertIn("one step at a time", short_circuit_question("I need motivation")["answer"])
+        self.assertIn("one step at a time", short_circuit_question("I'm tired")["answer"])
+        self.assertIn("missed what you needed", short_circuit_question("I am disappointed")["answer"])
+        self.assertTrue(short_circuit_question("??")["fast_path"])
+        self.assertIn("Let's Talk", short_circuit_question("Tell me a joke")["answer"])
+
     def test_validate_answer_requires_a_retrieved_source(self):
         self.assertTrue(validate_answer("Answer. Source: [pricing]", ["pricing"]))
         self.assertFalse(validate_answer("Answer. Source: [unknown]", ["pricing"]))
@@ -74,6 +93,21 @@ class RetrieverTests(unittest.TestCase):
             collection.query.call_args.kwargs["where"], {"category": "pricing"}
         )
 
+    def test_retrieve_rejects_unrelated_questions(self):
+        collection = Mock()
+        collection.query.return_value = {
+            "documents": [["unrelated"]],
+            "metadatas": [[{"doc_id": "product"}]],
+        }
+        encoder = Mock()
+        encoder.encode.return_value.tolist.return_value = [[0.1]]
+        reranker = Mock()
+        reranker.predict.return_value = [-10.5]
+
+        results = Retriever(collection, encoder, reranker).retrieve("asdf qwer")
+
+        self.assertEqual(results, [])
+
 
 class EvaluationTests(unittest.TestCase):
     def setUp(self):
@@ -102,6 +136,70 @@ class EvaluationTests(unittest.TestCase):
 
 
 class FeedbackTests(unittest.TestCase):
+    def test_approved_edge_case_updates_json_config(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            root = Path(temp_dir)
+            queue_path = root / "proposals.jsonl"
+            config_path = root / "edge_cases.json"
+            config = {
+                "farewells": {"phrases": ["bye"], "answer": "Old"},
+                "greetings": {"phrases": [], "answer": ""},
+                "thanks": {"phrases": [], "answer": ""},
+                "motivation": {"patterns": [], "answer": ""},
+                "disappointment": {"patterns": [], "answer": ""},
+                "off_topic": {"patterns": [], "answer": ""},
+                "noise": {"answer": ""},
+            }
+            config_path.write_text(json.dumps(config), encoding="utf-8")
+            self.assertTrue(
+                queue_edge_case_proposal(
+                    queue_path,
+                    "Good evening, I am leaving",
+                    {
+                        "is_edge_case": True,
+                        "category": "farewells",
+                        "phrase": "I am leaving",
+                        "answer": "Take care.",
+                    },
+                )
+            )
+            proposal = json.loads(queue_path.read_text(encoding="utf-8"))
+            proposal["approved"] = True
+            queue_path.write_text(json.dumps(proposal) + "\n", encoding="utf-8")
+
+            self.assertEqual(apply_approved_edge_cases(queue_path, config_path), 1)
+            updated = json.loads(config_path.read_text(encoding="utf-8"))
+            self.assertIn("i am leaving", updated["farewells"]["phrases"])
+
+    def test_approved_corrections_are_exported_for_retrieval(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            feedback_path = Path(temp_dir) / "feedback.jsonl"
+            output_path = Path(temp_dir) / "reviewed_answers.txt"
+            save_feedback(
+                feedback_path,
+                "Can I change billing?",
+                "Unknown",
+                "edit",
+                "Use Billing settings to change the plan.",
+            )
+
+            count = export_approved_corrections(feedback_path, output_path)
+
+            self.assertEqual(count, 1)
+            self.assertIn(
+                "Use Billing settings to change the plan.",
+                output_path.read_text(encoding="utf-8"),
+            )
+
+    def test_fast_paths_are_not_sent_to_review(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            queued = queue_for_review(
+                Path(temp_dir) / "review.jsonl",
+                "hello",
+                {"answer": "Hello", "sources": [], "confidence": 1.0, "fast_path": True},
+            )
+            self.assertFalse(queued)
+
     def test_low_confidence_queue_and_correction_conversion(self):
         with tempfile.TemporaryDirectory() as temp_dir:
             review_path = Path(temp_dir) / "review.jsonl"

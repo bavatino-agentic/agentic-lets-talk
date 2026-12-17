@@ -1,8 +1,6 @@
 """Persistent vector-index construction and loading."""
 
 import pickle
-import shutil
-from pathlib import Path
 
 import chromadb
 
@@ -29,11 +27,11 @@ def load_or_build_index(encoder):
 
     print("Building index (first run or dataset changed)...")
     chunks = load_chunks()
-    if Path(CHROMA_PATH).exists():
-        shutil.rmtree(CHROMA_PATH)
-
     database = chromadb.PersistentClient(path=CHROMA_PATH)
     collection = database.get_or_create_collection(COLLECTION_NAME)
+    existing_ids = collection.get(include=[])["ids"]
+    if existing_ids:
+        collection.delete(ids=existing_ids)
     texts = [chunk["text"] for chunk in chunks]
     ids = [f"{chunk['doc_id']}_{chunk['chunk_idx']}" for chunk in chunks]
     metadatas = [

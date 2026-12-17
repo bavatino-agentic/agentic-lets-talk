@@ -885,6 +885,10 @@
         margin-bottom: 4px;
     }
     [data-testid="stChatMessage"]:not(:has(.user-question))
+    [data-testid="stMarkdownContainer"] p:has(> em:only-child) {
+        opacity: 0.8;
+    }
+    [data-testid="stChatMessage"]:not(:has(.user-question))
     [data-testid="stVerticalBlock"] {
         gap: 4px !important;
     }
