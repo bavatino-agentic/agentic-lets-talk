@@ -533,12 +533,13 @@
         bottom: auto;
         width: min(620px, calc(100vw - 32px));
         max-width: 620px;
+        max-height: 64px;
         margin: 0 auto;
         background: #FFFFFF;
         border: 1px solid #C4B3E3;
         border-radius: 18px;
         box-shadow: none;
-        padding: 4px 8px;
+        padding: 0;
     }
     [data-testid="stChatInput"]:hover,
     [data-testid="stChatInput"]:focus-within {
@@ -553,8 +554,8 @@
         box-shadow: none !important;
     }
     [data-testid="stChatInput"] textarea {
-        font-size: 19.2px;
-        min-height: 36px;
+        font-size: 20px;
+        min-height: 30px;
         color: #2B1445;
         background: transparent !important;
     }
@@ -565,6 +566,9 @@
         background: #481178;
         color: #ffffff;
         border-radius: 8px;
+        font-size: 15px;
+        margin: 0;
+        padding: 5px;
         transition: background-color 0.15s ease, color 0.15s ease, opacity 0.15s ease;
     }
     [data-testid="stChatInput"] button:disabled {
