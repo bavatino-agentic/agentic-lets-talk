@@ -61,7 +61,7 @@ You should see `(.genai_venv)` at the start of the prompt.
 ### Step 2 — Install dependencies and libraries
 
 ```bash
-pip install -r requirements.txt                 # This takes 3-5 minutes on first run.
+pip install -r requirements.txt             # This takes 3-5 minutes on first run.
 ```
 
 ---
