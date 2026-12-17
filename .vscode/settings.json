@@ -1,0 +1,3 @@
+{
+    "python.defaultInterpreterPath": "${workspaceFolder}\\.genai_venv\\Scripts\\python.exe"
+}

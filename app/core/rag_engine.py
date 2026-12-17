@@ -35,10 +35,12 @@ CHUNK_OVERLAP  = 50
 EMBED_MODEL    = "BAAI/bge-small-en-v1.5"
 RERANKER_MODEL = "cross-encoder/ms-marco-MiniLM-L-6-v2"
 TOP_K_RETRIEVE = 8
-TOP_K          = 3
+TOP_K          = 4
 PROMPT_VERSION = "v1"
 TEMPERATURE    = 0.0
-MAX_TOKENS     = 500
+# Reasoning models count hidden thinking toward this output budget.
+MAX_TOKENS       = 4000
+RETRY_MAX_TOKENS = 6000
 
 
 # ── LLM client (set via .env) ─────────────────────────────────────────────────
@@ -211,16 +213,38 @@ class RAGEngine:
         system = self.system_prompt.format(product_name="Let's Talk")
         user   = self.user_template.format(context=context, question=question)
 
+        messages = [
+            {"role": "system", "content": system},
+            {"role": "user", "content": user},
+        ]
         response = self.client.chat.completions.create(
-            model       = self.model,
-            messages    = [
-                {"role": "system", "content": system},
-                {"role": "user",   "content": user},
-            ],
-            max_tokens  = MAX_TOKENS,
-            temperature = TEMPERATURE,
+            model=self.model,
+            messages=messages,
+            max_tokens=MAX_TOKENS,
+            temperature=TEMPERATURE,
         )
-        answer = response.choices[0].message.content.strip()
+
+        answer = (response.choices[0].message.content or "").strip()
+        complete = self.validate(answer, sources)
+        if response.choices[0].finish_reason == "length" or not complete:
+            response = self.client.chat.completions.create(
+                model=self.model,
+                messages=[
+                    *messages,
+                    {
+                        "role": "user",
+                        "content": (
+                            "The previous response was incomplete. Provide the entire "
+                            "answer now. Cover every requested point from the context, "
+                            "finish every sentence, and end with the required Source line."
+                        ),
+                    },
+                ],
+                max_tokens=RETRY_MAX_TOKENS,
+                temperature=TEMPERATURE,
+            )
+
+        answer = (response.choices[0].message.content or "").strip()
         ok     = self.validate(answer, sources)
         
         # set confidence - you may refine the logic if needed

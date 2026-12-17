@@ -11,7 +11,33 @@ import os
 import threading
 import webbrowser
 from pathlib import Path
-from dotenv import load_dotenv
+
+try:
+    from dotenv import load_dotenv
+except ModuleNotFoundError as exc:
+    if exc.name != "dotenv":
+        raise
+
+    project_dir = Path(__file__).resolve().parent
+    venv_python = project_dir / ".genai_venv" / (
+        "Scripts/python.exe" if os.name == "nt" else "bin/python"
+    )
+    current_python = Path(sys.executable).resolve()
+
+    if venv_python.exists() and current_python != venv_python.resolve():
+        print(f"Switching to project virtual environment: {venv_python}", flush=True)
+        result = subprocess.run(
+            [str(venv_python), str(Path(__file__).resolve()), *sys.argv[1:]]
+        )
+        sys.exit(result.returncode)
+
+    print(
+        "ERROR: Missing dependency 'python-dotenv'. "
+        "Install the project dependencies with:\n"
+        f'  "{venv_python}" -m pip install -r "{project_dir / "requirements.txt"}"'
+    )
+    sys.exit(1)
+
 from app.core.issue_logging import get_issue_logger
 
 issue_logger = get_issue_logger()
@@ -41,7 +67,7 @@ FRONTEND_URL   = f"http://localhost:{STREAMLIT_PORT}"
 
 print()
 print("=" * 55)
-print("  lets-talk Support Chatbot")
+print("  Let's Talk - Intelligent Assistant Professional")
 print("=" * 55)
 print()
 

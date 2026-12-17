@@ -6,6 +6,7 @@ Run with: streamlit run app/frontend/chatbot.py
 
 import sqlite3
 import threading
+import time
 import uuid
 from datetime import datetime
 from html import escape
@@ -36,6 +37,28 @@ st.set_page_config(
 # Custom CSS
 css_path = Path(__file__).with_name("styles") / "chatbot.css"
 st.markdown(f"<style>{css_path.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
+
+
+def render_response_header(latency_ms):
+    latency_seconds = latency_ms / 1000
+    st.markdown(
+        f'<div class="response-header">'
+        f'<span class="completion-meta">Completed in {latency_seconds:.2f} s</span>'
+        f'</div>',
+        unsafe_allow_html=True,
+    )
+
+
+def render_confidence(confidence):
+    is_high_confidence = confidence >= 0.85
+    confidence_class = "confidence-high" if is_high_confidence else "confidence-low"
+    guidance = "Verify this answer." if is_high_confidence else "Verify this answer carefully."
+    st.markdown(
+        f'<span class="answer-meta confidence-meta">'
+        f'<span class="{confidence_class}">Confidence: {confidence:.0%}</span>'
+        f' · {guidance}</span>',
+        unsafe_allow_html=True,
+    )
 
 
 def history_call(action, *args):
@@ -93,9 +116,9 @@ def stop_request():
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
     st.markdown(
-        '<div class="brand" aria-label="Bavatino Intelligent Assistant Professional">'
+        '<div class="brand" aria-label="Bavatino - Intelligent Professional Assistant">'
         '<div class="brand-name">Bavatino</div>'
-        '<div class="brand-subtitle">Intelligent Assistant Professional</div>'
+        '<div class="brand-subtitle">Intelligent Professional Assistant</div>'
         '</div>',
         unsafe_allow_html=True,
     )
@@ -148,30 +171,9 @@ def render_answer(data):
     lat = data["latency_ms"]
     ok = data["ok"]
     with st.chat_message("assistant"):
-        st.markdown(
-            f'<span class="completion-meta">Completed in {lat} ms</span>',
-            unsafe_allow_html=True,
-        )
+        render_response_header(lat)
         st.markdown(answer)
-
-        if sources:
-            sources_html = "".join(
-                f'<span class="source-tag">📄 {s}</span>' for s in sources
-            )
-            st.markdown(
-                f'<div class="sources-meta">'
-                f'<span class="sources-meta-label">Sources:</span>{sources_html}'
-                f'</div>',
-                unsafe_allow_html=True,
-            )
-
-        c_cls = "confidence-high" if conf >= 0.7 else "confidence-low"
-        flag  = "" if ok else " ⚠️ _Low confidence — verify this answer_"
-        st.markdown(
-            f'<span class="answer-meta confidence-meta"><span class="{c_cls}">'
-            f"Confidence: {conf:.0%}</span>{flag}</span>",
-            unsafe_allow_html=True,
-        )
+        render_confidence(conf)
 
     save_message({
         "role":    "assistant",
@@ -230,6 +232,7 @@ def ask_and_render(question: str, category: str | None = None):
         "complete": threading.Event(),
         "data": None,
         "error": None,
+        "started_at": time.monotonic(),
     }
     st.session_state.active_request = request_id
     st.session_state.request_in_progress = True
@@ -253,9 +256,14 @@ def processing_request():
     request = request_store().get(request_id) if request_id else None
     if not request:
         return
+    elapsed_seconds = time.monotonic() - request["started_at"]
     st.markdown('<div class="processing-state" aria-hidden="true"></div>', unsafe_allow_html=True)
     st.button("■", key="stop_request", help="Stop response", on_click=stop_request)
-    st.caption("Reasoning, please wait...")
+    st.markdown(
+        f'<span class="processing-caption">Reasoning, please wait in... '
+        f'{elapsed_seconds:.1f} seconds.</span>',
+        unsafe_allow_html=True,
+    )
     if request["complete"].is_set():
         finish_request(request_id)
         st.rerun(scope="app")
@@ -295,34 +303,15 @@ for msg in st.session_state.messages:
             )
         else:
             if "meta" in msg:
-                st.markdown(
-                    f'<span class="completion-meta">Completed in '
-                    f'{msg["meta"].get("latency_ms", 0)} ms</span>',
-                    unsafe_allow_html=True,
+                meta = msg["meta"]
+                render_response_header(
+                    meta.get("latency_ms", 0),
                 )
             st.markdown(msg["content"])
         if msg["role"] == "assistant" and "meta" in msg:
             meta = msg["meta"]
-            if meta.get("sources"):
-                sources_html = "".join(
-                    f'<span class="source-tag">📄 {s}</span>'
-                    for s in meta["sources"]
-                )
-                st.markdown(
-                    f'<div class="sources-meta">'
-                    f'<span class="sources-meta-label">Sources:</span>{sources_html}'
-                    f'</div>',
-                    unsafe_allow_html=True,
-                )
-            conf  = meta.get("confidence", 0)
-            lat   = meta.get("latency_ms", 0)
-            ok    = meta.get("ok", False)
-            c_cls = "confidence-high" if conf >= 0.7 else "confidence-low"
-            flag  = "" if ok else " ⚠️ _Low confidence — verify this answer_"
-            st.markdown(
-                f'<span class="answer-meta confidence-meta"><span class="{c_cls}">'
-                f"Confidence: {conf:.0%}</span>{flag}</span>",
-                unsafe_allow_html=True,
+            render_confidence(
+                meta.get("confidence", 0),
             )
 
 if st.session_state.chat_error:
