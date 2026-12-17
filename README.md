@@ -40,38 +40,7 @@ lets-talk/
 
 ## Quickstart — 5 Steps
 
-### Step 1 — Set up an LLM API
-
-Configure any OpenAI-compatible LLM API in `.env`:
-
-```text
-LLM_API_BASE_URL=https://your-provider.example/v1
-LLM_API_KEY=your_api_key_here
-LLM_MODEL=your-model-name
-```
-
-Do not commit `.env`; use `.env.example` as the template.
-
-The template includes Gemini values for a ready example. `LLM_API_KEY` may be
-omitted for local providers that do not require authentication.
-
-To use Ollama instead, make sure Ollama is running and configure:
-
-```text
-LLM_API_BASE_URL=http://localhost:11434/v1
-LLM_API_KEY=ollama
-LLM_MODEL=qwen2.5:1.5b
-```
-
-Pull the selected Ollama model before starting the app:
-
-```powershell
-ollama pull qwen2.5:1.5b
-```
-
----
-
-### Step 2 — Create a virtual environment
+### Step 1 — Create a virtual environment
 
 Open a terminal (in VS Code: Terminal -> New Terminal) and run:
 
@@ -84,7 +53,7 @@ You should see (genai_env) at the start of the prompt.
 
 ---
 
-### Step 3 — Install dependencies
+### Step 2 — Install dependencies and libraries
 
 ```bash
 pip install -r requirements.txt                 # This takes 3-5 minutes on first run.
@@ -92,7 +61,7 @@ pip install -r requirements.txt                 # This takes 3-5 minutes on firs
 
 ---
 
-### Step 4 — Create your .env file
+### Step 3 — Create your .env file
 
 - Copy `.env.example` to `.env`.
 - Set `LLM_API_BASE_URL`, `LLM_API_KEY`, and `LLM_MODEL`.
@@ -100,6 +69,39 @@ pip install -r requirements.txt                 # This takes 3-5 minutes on firs
 
 ```powershell
 Copy-Item .env.example .env
+```
+
+Do not commit `.env`; use `.env.example` as the template.
+
+---
+
+### Step 4 — Set up an LLM API
+
+**Configure an AI Model-compatible LLM API (cloud or local) in `.env`**
+
+Get the LLM Model API Key from the provider and set `.evn`
+
+```text
+LLM_API_BASE_URL=https://your-ai-model-provider.example/v1
+LLM_API_KEY=your_api_key_here
+LLM_MODEL=your-model-name
+```
+
+The template includes Gemini values for a ready example. `LLM_API_KEY` may be
+omitted for local providers that do not require authentication.
+
+*To use Ollama instead, make sure Ollama is running and configure:*
+
+```text
+LLM_API_BASE_URL=http://localhost:11434/v1
+LLM_API_KEY=ollama
+LLM_MODEL=qwen2.5:1.5b
+```
+
+Pull the selected Ollama model before starting the app:
+
+```powershell
+ollama pull qwen2.5:1.5b
 ```
 
 ---
