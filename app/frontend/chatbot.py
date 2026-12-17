@@ -8,6 +8,7 @@ import sqlite3
 import threading
 import time
 import uuid
+import re
 from datetime import datetime
 from html import escape
 from pathlib import Path
@@ -58,6 +59,14 @@ def render_confidence(confidence):
         f'<span class="{confidence_class}">Confidence: {confidence:.0%}</span>'
         f' · {guidance}</span>',
         unsafe_allow_html=True,
+    )
+
+
+def format_answer(answer):
+    return re.sub(
+        r"(?im)^Source:\s*(.+?)\s*$",
+        lambda match: f"*Source: {match.group(1)}*",
+        answer,
     )
 
 
@@ -148,7 +157,7 @@ with st.sidebar:
                 st.session_state.chat_error = None
                 st.rerun()
     with st.container(key="sidebar_footer"):
-        if st.button("+  New conversation", use_container_width=True, key="new_chat"):
+        if st.button("New conversation 💬", use_container_width=True, key="new_chat"):
             if st.session_state.active_request:
                 stop_request()
             st.session_state.messages = []
@@ -172,7 +181,7 @@ def render_answer(data):
     ok = data["ok"]
     with st.chat_message("assistant"):
         render_response_header(lat)
-        st.markdown(answer)
+        st.markdown(format_answer(answer))
         render_confidence(conf)
 
     save_message({
@@ -260,7 +269,7 @@ def processing_request():
     st.markdown('<div class="processing-state" aria-hidden="true"></div>', unsafe_allow_html=True)
     st.button("■", key="stop_request", help="Stop response", on_click=stop_request)
     st.markdown(
-        f'<span class="processing-caption">Reasoning, please wait in... '
+        f'<span class="processing-caption">Reasoning, please wait... in '
         f'{elapsed_seconds:.1f} seconds.</span>',
         unsafe_allow_html=True,
     )
@@ -307,7 +316,7 @@ for msg in st.session_state.messages:
                 render_response_header(
                     meta.get("latency_ms", 0),
                 )
-            st.markdown(msg["content"])
+            st.markdown(format_answer(msg["content"]))
         if msg["role"] == "assistant" and "meta" in msg:
             meta = msg["meta"]
             render_confidence(

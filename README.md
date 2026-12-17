@@ -18,7 +18,12 @@ lets-talk/
 │   │   ├── api.py                      <- FastAPI backend
 │   │   └── chat_history.py             <- Persistent chat storage
 │   └── core/
-│       ├── rag_engine.py               <- RAG pipeline
+│       ├── models/                     <- LLM and local model clients
+│       ├── rag/                        <- Documents, index, retrieval, generation
+│       ├── evaluation/                 <- Executable RAG evaluation
+│       ├── observability/              <- Structured query logging
+│       ├── feedback/                   <- Human review workflows
+│       ├── rag_engine.py               <- Backward-compatible engine facade
 │       └── issue_logging.py            <- Shared runtime logging
 ├── data/
 │   ├── dataset/
@@ -30,7 +35,7 @@ lets-talk/
 │   │       ├── system.txt
 │   │       └── user_template.txt
 │   └── index_store/                    <- auto-created, stores the built index
-├── notebooks/                          <- step-by-step teaching notebooks (01-09)
+├── notebooks/                          <- optional exploration and learning notebooks
 ├── run.py                              <- START HERE — runs everything
 ├── requirements.txt
 └── .env.example
@@ -49,7 +54,7 @@ python -m venv .genai_venv                  # py -m venv .genai_venv
 source .genai_venv/bin/activate             # Windows: .genai_venv\Scripts\activate
 ```
 
-You should see (genai_env) at the start of the prompt.
+You should see `(.genai_venv)` at the start of the prompt.
 
 ---
 
@@ -131,50 +136,84 @@ To stop: press Ctrl+C in the terminal.
 
 ---
 
-## Notebook Training and RAG Pipeline
+## RAG Development and Evaluation Workflow
 
-Run the notebooks in numeric order. This flow prepares the knowledge base,
-builds the RAG pipeline, exposes and evaluates the service, and records
-production feedback. It is a training-and-validation workflow; the base model
-is not retrained or fine-tuned.
+Production RAG behavior is implemented as Python modules under `app/core/`.
+The notebooks remain optional exploration and learning references; running them
+is no longer required to build, start, evaluate, or operate the application.
+This is a retrieval-and-validation workflow, not base-model training or
+fine-tuning.
 
 ```mermaid
 flowchart LR
-    A[01 Model Setup]           -->     B[02 Data Preparation]
-    B[02 Data Preparation]      -->     C[03 Prompts]
-    C[03 Prompts]               -->     D[04 Retrieval]
-    D[04 Retrieval]             -->     E[05 RAG Pipeline]
-    E[05 RAG Pipeline]          -->     F[06 API]
-    F[06 API]                   -->     G[07 Evaluation]
-    G[07 Evaluation]            -->     H[08 Observability]
-    H[08 Observability]         -->     I[09 Human-in-the-Loop]
-    I[09 Human-in-the-Loop]     -->     G[Reviewed corrections]
+    A[Model Clients]          -->     B[Document Preparation]
+    B[Document Preparation]   -->     C[Vector Index]
+    C[Vector Index]           -->     D[Retrieval and Reranking]
+    D[Retrieval and Reranking]-->     E[Answer Generation]
+    E[Answer Generation]      -->     F[API and UI]
+    F[API and UI]             -->     G[Evaluation]
+    G[Evaluation]             -->     H[Human Review]
+    H[Human Review]           -->     G[Approved Corrections]
 ```
 
-| Step | Notebook | Run | Output |
-|------|----------|-----|--------|
-| 1 | `01_model_setup.ipynb` | Configure Google Gemini credentials and initialize the LLM client. | Verified `MODEL` and client configuration |
-| 2 | `02_data_prep.ipynb` | Load `data/dataset/`, clean the documents, and split them into chunks. | Chunked documents and metadata |
-| 3 | `03_prompts.ipynb` | Load versioned prompts from `data/prompts/v1/` and validate request/response behavior. | Approved system and user prompt templates |
-| 4 | `04_retrieval.ipynb` | Embed chunks, build the vector index, and test semantic retrieval and reranking. | Retrieval configuration and ranked chunks |
-| 5 | `05_rag_pipeline.ipynb` | Combine prompts, retrieval, and the LLM into an end-to-end RAG query function. | Working `rag()` pipeline |
-| 6 | `06_api.ipynb` | Add FastAPI endpoints and expose the RAG pipeline through a REST API. | `/query` and `/health` service |
-| 7 | `07_evaluation.ipynb` | Run retrieval and answer evaluation against the golden dataset. | Precision, correctness, and RAGAS metrics |
-| 8 | `08_observability.ipynb` | Log queries, responses, latency, sources, confidence, and estimated cost. | Request log and cost/latency analysis |
-| 9 | `09_hitl.ipynb` | Route low-confidence answers to review and convert approved corrections into golden examples. | Feedback records and corrected evaluation cases |
+| Responsibility | Python module |
+|----------------|---------------|
+| Provider and local model clients | `app/core/models/` |
+| Dataset cleaning and chunking | `app/core/rag/documents.py` |
+| Versioned prompt loading | `app/core/rag/prompts.py` |
+| Persistent vector index | `app/core/rag/indexer.py` |
+| Retrieval and reranking | `app/core/rag/retriever.py` |
+| Generation, validation, confidence | `app/core/rag/generation.py` |
+| End-to-end orchestration | `app/core/rag/pipeline.py` |
+| Evaluation | `app/core/evaluation/runner.py` |
+| Query observability | `app/core/observability/queries.py` |
+| Human review and feedback | `app/core/feedback/review.py` |
+
+Conversational edge cases are configured in `data/edge_cases.json`. Each
+category supports exact `phrases`, regular-expression `patterns`, and a single
+`answer`. The file is reloaded automatically when it changes, so greetings,
+farewells, gratitude, motivation, disappointment, noise, and off-topic
+responses can be updated without changing Python code.
+
+When a question has no relevant documentation, the LLM also classifies it in a
+background thread. Candidate conversational edge cases are deduplicated into
+`data/edge_case_proposals.jsonl`; they are not activated automatically. Set a
+proposal's `approved` field to `true`, and the next query validates and adds it
+to `data/edge_cases.json`. Set it to `false` to reject it.
+
+Low-confidence, non-noise questions are automatically deduplicated into
+`data/review_queue.jsonl`. A maintainer can record trusted human review
+decisions with `save_feedback()` in `app/core/feedback/review.py`. Reviewed
+edits are stored in `data/feedback.jsonl` and exported into
+`data/dataset/product/reviewed_answers.txt`. The next query detects the change
+and refreshes the vector index, so approved corrections become retrievable
+without restarting the application.
 
 ### Execution Instructions
 
-1. Open the notebooks in the numbered sequence.
-2. Run each notebook from top to bottom with `Run All`.
-3. Complete the setup and credential cells before later notebooks.
-4. Keep `data/dataset/`, `data/prompts/`, and `data/index_store/` in place.
-5. Add new golden examples after notebook 9 when the pipeline fails in notebook 7.
-6. Rebuild the index after changing files in `data/dataset/`:
+1. Configure the provider values in `.env`.
+2. Build or refresh the persistent index:
 
-```text
-Delete data/index_store/chroma_db and data/index_store/chunks.pkl
+```powershell
+.\.genai_venv\Scripts\python.exe -m app.core.rag.indexer
 ```
+
+3. Run the retrieval and answer evaluation workflow:
+
+```powershell
+.\.genai_venv\Scripts\python.exe -m app.core.evaluation.runner
+```
+
+4. Start the production API and UI:
+
+```powershell
+.\.genai_venv\Scripts\python.exe run.py
+```
+
+The index automatically rebuilds when files under `data/dataset/` change. Add
+failing production questions to `DEFAULT_GOLDEN_SET` in
+`app/core/evaluation/runner.py` or load review-derived cases with
+`feedback_to_golden()` from `app/core/feedback/review.py`.
 
 ---
 
@@ -250,12 +289,19 @@ Slow first startup              | Normal — embedding ~30 docs takes ~30 second
 
 ---
 
-## Teaching Notebooks
+## Teaching Notebooks - using for demontration and reseaching functions
 
-The notebooks/ folder contains 9 step-by-step notebooks (Videos 03-11)
-that walk through building this system from scratch, one concept at a time.
+- Demonstrations
+- Data exploration
+- Evaluation reports
+- Experiments and debugging
+- Human-review workflows
 
-Open them in JupyterLab:
+The notebooks/ folder contains 9 step-by-step notebooks that walk through building this system from scratch, one concept at a time.
+
+Open them in Jupyter Lab or upload to Google Colab for cloud computing
+
+### Using Jupyter Lab
 
 ```bash
     pip install jupyterlab
@@ -263,6 +309,6 @@ Open them in JupyterLab:
 
 ```
 
-Or upload them to Google Colab at colab.research.google.com
+*Or upload them to Google Colab at* <colab.research.google.com>
 
 ---
