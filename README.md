@@ -55,20 +55,22 @@ lets-talk/
 
 ### Step 1 — Create a virtual environment
 
-Open a terminal (in VS Code: Terminal -> New Terminal) and run:
+Open a terminal (in VS Code: Terminal -> New Terminal) / PowerShell and run:
 
 ```bash
-python -m venv .genai_venv                  # py -m venv .genai_venv
-source .genai_venv/bin/activate             # Windows: .genai_venv\Scripts\activate
+py -m venv .venv                      # python.exe -m venv .venv
+.venv\Scripts\activate                # macOS/Linux: source .venv/bin/activate
 ```
 
-You should see `(.genai_venv)` at the start of the prompt.
+You should see `(.venv)` at the start of the prompt.
 
 ---
 
 ### Step 2 — Install dependencies and libraries
 
 ```bash
+py -m pip install --upgrade pip             # Upgrade new pip version
+
 pip install -r requirements.txt             # This takes 3-5 minutes on first run.
 ```
 
@@ -127,7 +129,7 @@ ollama pull qwen2.5:1.5b
 ### Step 5 — Launch the app
 
 ```bash
-python run.py        #re-run local server anytime: .\.genai_venv\Scripts\python.exe -m uvicorn app.api:app --port 8000 
+python run.py        #re-run local server anytime: .\.venv\Scripts\python.exe -m uvicorn app.api:app --port 8000 
 ```
 
 That is it. This single command:
@@ -215,19 +217,19 @@ without restarting the application.
 2. Build or refresh the persistent index:
 
 ```powershell
-.\.genai_venv\Scripts\python.exe -m app.core.rag.indexer
+.\.venv\Scripts\python.exe -m app.core.rag.indexer
 ```
 
 3. Run the retrieval and answer evaluation workflow:
 
 ```powershell
-.\.genai_venv\Scripts\python.exe -m app.core.evaluation.runner
+.\.venv\Scripts\python.exe -m app.core.evaluation.runner
 ```
 
 4. Start the production API and UI:
 
 ```powershell
-.\.genai_venv\Scripts\python.exe run.py
+.\.venv\Scripts\python.exe run.py
 ```
 
 The index automatically rebuilds when files under `data/dataset/` change. Add
