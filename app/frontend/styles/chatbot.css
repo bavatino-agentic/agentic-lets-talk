@@ -54,7 +54,14 @@ body,
 }
 
 body {
+    height: 100dvh;
     overflow-x: hidden;
+    overflow-y: hidden;
+}
+
+[data-testid="stAppViewContainer"] {
+    height: 100dvh;
+    overflow: hidden;
 }
 
 #MainMenu,
@@ -192,7 +199,10 @@ header,
 /* Main layout */
 .stMain {
     position: relative;
-    overflow: hidden;
+    height: 100dvh;
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
     isolation: isolate;
 }
 
@@ -203,7 +213,7 @@ header,
     width: 100%;
     max-width: 820px;
     box-sizing: border-box;
-    margin: 2.5em auto;
+    margin: 3.5em auto;
     padding: 0 28px 112px;
 }
 
@@ -1021,7 +1031,7 @@ body[data-theme="dark"] [data-testid="stChatInput"] {
     .block-container {
         width: 100%;
         max-width: 100%;
-        margin: 8px 0 0 !important;
+        margin: 24px 0 0 !important;
         padding-right: max(20px, env(safe-area-inset-right)) !important;
         padding-bottom: 120px;
         padding-left: max(20px, env(safe-area-inset-left)) !important;
@@ -1168,7 +1178,7 @@ body[data-theme="dark"] [data-testid="stChatInput"] {
 @media (max-width: 768px) and (max-height: 700px) {
     [data-testid="stMainBlockContainer"],
     .block-container {
-        margin-top: 4px !important;
+        margin-top: 16px !important;
         padding-top: 20px;
     }
 
