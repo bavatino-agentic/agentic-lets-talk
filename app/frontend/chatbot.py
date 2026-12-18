@@ -298,7 +298,7 @@ if not st.session_state.messages and not st.session_state.pending_question:
     st.markdown('<div class="suggestion-list">', unsafe_allow_html=True)
     for i, (label, question, category) in enumerate(suggestions):
         if st.button(
-            f"•  {label}: {question}",
+            f"{label}: {question}",
             use_container_width=True,
             key=f"sug_{i}",
         ):
