@@ -1,7 +1,7 @@
 """
 chatbot.py — Streamlit Chatbot Frontend
 Full chat UI with message history, source display, and confidence indicator.
-Run with: streamlit run app/frontend/chatbot.py
+Run with: streamlit run app/index.py
 """
 
 import sqlite3
@@ -22,6 +22,8 @@ from app.core.issue_logging import get_issue_logger
 
 API_URL = "http://localhost:8000"
 issue_logger = get_issue_logger()
+frontend_dir = Path(__file__).resolve().parent / "frontend"
+project_root = Path(__file__).resolve().parents[1]
 
 
 @st.cache_resource
@@ -31,7 +33,7 @@ def request_store():
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
     page_title="Bavatino - Let's Talk",
-    page_icon=Path(__file__).with_name("assets") / "favicon_io" / "favicon-32x32.png",
+    page_icon=frontend_dir / "assets" / "favicon_io" / "favicon-32x32.png",
     layout="wide",
     initial_sidebar_state="auto",
 )
@@ -61,9 +63,8 @@ components.html(
 )
 
 # Custom CSS
-css_path = Path(__file__).with_name("styles") / "chatbot.css"
+css_path = frontend_dir / "styles" / "chatbot.css"
 st.markdown(f"<style>{css_path.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
-project_root = Path(__file__).resolve().parents[2]
 suggestions_path = project_root / "data" / "suggestions.json"
 
 
@@ -167,7 +168,7 @@ def stop_request():
 with st.sidebar:
     st.markdown('<div class="brand-logo-wrap">', unsafe_allow_html=True)
     st.image(
-        Path(__file__).with_name("assets") / "bavatino-logo-white.png",
+        frontend_dir / "assets" / "bavatino-logo-white.png",
         width=260,
     )
     st.markdown('</div>', unsafe_allow_html=True)

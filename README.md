@@ -17,8 +17,9 @@ task execution, and reporting—giving you back time and mental clarity.
 ```text
 lets-talk/
 ├── app/
+│   ├── index.py                        <- Streamlit chat UI
 │   ├── frontend/
-│   │   └── chatbot.py                  <- Streamlit chat UI
+│   │   └── styles/
 │   ├── backend/
 │   │   ├── api.py                      <- FastAPI backend
 │   │   └── chat_history.py             <- Persistent chat storage

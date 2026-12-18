@@ -73,7 +73,7 @@ def run_api():
     """Start the FastAPI backend."""
     result = subprocess.run([
         sys.executable, "-m", "uvicorn",
-        "app.backend.api:app",
+        "app.backend.conn:app",
         "--host", "0.0.0.0",
         "--port", str(API_PORT),
         "--log-level", "warning",  # quiet — only show warnings+
@@ -86,7 +86,7 @@ def run_streamlit():
     """Start the Streamlit frontend."""
     result = subprocess.run([
         sys.executable, "-m", "streamlit", "run",
-        "app/frontend/chatbot.py",
+        "app/index.py",
         "--server.port", str(STREAMLIT_PORT),
         "--server.headless", "true",
         "--browser.gatherUsageStats", "false",

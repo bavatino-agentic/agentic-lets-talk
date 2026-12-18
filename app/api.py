@@ -2,6 +2,6 @@
 
 import sys
 
-from app.backend import api as backend_api
+from app.backend import conn as backend_conn
 
-sys.modules[__name__] = backend_api
+sys.modules[__name__] = backend_conn
