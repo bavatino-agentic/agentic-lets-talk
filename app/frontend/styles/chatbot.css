@@ -19,6 +19,7 @@
     --shadow-lg: 0 10px 34px rgba(44, 13, 101, 0.09);
 }
 
+:root[data-theme="dark"],
 body[data-theme="dark"] {
     --brand-deep: #EEE7FF;
     --brand-purple: #A78BFA;
@@ -42,6 +43,22 @@ body,
     font-family: var(--font-body);
 }
 
+:root:not([data-theme="light"]) {
+    --brand-deep: #EEE7FF;
+    --brand-purple: #A78BFA;
+    --brand-purple-soft: #2B2043;
+    --brand-cyan: #67D4FF;
+    --canvas: #120E1B;
+    --surface: #211A2E;
+    --text: #F5F0FF;
+    --muted: #B8ABC9;
+    --line: #3A304A;
+    --control-border: rgba(255, 255, 255, 0.28);
+    --shadow-sm: none;
+    --shadow-lg: 0 10px 34px rgba(0, 0, 0, 0.32);
+    color-scheme: dark;
+}
+
 body,
 [data-testid="stAppViewContainer"],
 .stMain,
@@ -51,6 +68,7 @@ body,
 [data-testid="stBottom"] > div {
     background: var(--canvas) !important;
     color: var(--text) !important;
+    transition: background-color 180ms ease, color 180ms ease;
 }
 
 body {
@@ -909,12 +927,14 @@ body:has(.processing-state) [data-testid="stChatInputSubmitButton"] {
 }
 
 .app-footer {
-    position: fixed;
+    position: absolute;
+    right: 0;
     bottom: 8px;
-    left: auto;
+    left: 0;
     width: min(760px, calc(100vw - 32px));
-    margin: 0 auto;
-    z-index: 101;
+    margin-inline: auto;
+    z-index: 103;
+    transform: none;
     color: var(--muted);
     font-size: 11px;
     text-align: center;
@@ -1157,12 +1177,15 @@ body[data-theme="dark"] [data-testid="stChatInput"] {
     }
 
     .app-footer {
-        right: auto;
+        position: absolute;
+        right: var(--chat-submit-btn-right, 20px);
         bottom: 8px;
-        left: 50%;
-        width: calc(100vw - 40px);
-        transform: translateX(-50%);
-        font-size: 9.5px;
+        left: 20px;
+        width: auto;
+        transform: none;
+        color: var(--muted);
+        font-size:10px;
+        opacity: 0.7;
     }
 
     @supports not (anchor-name: --chat-submit-btn) {
@@ -1216,4 +1239,5 @@ body[data-theme="dark"] [data-testid="stChatInput"] {
     [data-testid="stChatInput"] button {
         transition: none;
     }
+
 }

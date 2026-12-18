@@ -1,8 +1,8 @@
 
 """
-api.py — FastAPI backend
+conn.py — FastAPI backend connection
 Serves the RAG pipeline over HTTP.
-Run with: python run.py  (or directly: uvicorn app.backend.api:app --port 8000)
+Run with: python run.py  (or directly: uvicorn app.backend.conn:app --port 8000)
 """
 
 import time

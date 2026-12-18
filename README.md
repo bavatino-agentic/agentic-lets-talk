@@ -1,19 +1,25 @@
 
-# Let's Talk - AI Assistant Professional
-**A fully working RAG chatbot — runs locally with one command**
+# Let's Talk - Agentic Communication Platform
 
-Originally initialized as `genai-communication-data-platform`.
+**Powered by Bavatino, an Intelligent Professional Assistant.**
+
+Bavatino is designed to bridge your professional work and everyday personal life seamlessly. Powered by an advanced Agentic RAG (Retrieval-Augmented Generation)
+platform, Bavatino goes beyond passive chat responses to act as a proactive digital
+partner. Whether you are leading complex workplace projects or organizing daily
+personal routines, it dynamically retrieves context from documents, emails,
+calendars, and live sources to support information synthesis, planning, scheduling,
+task execution, and reporting—giving you back time and mental clarity.
 
 ---
 
 ## Project Structure
 
-```
-
+```text
 lets-talk/
 ├── app/
+│   ├── index.py                        <- Streamlit chat UI
 │   ├── frontend/
-│   │   └── chatbot.py                  <- Streamlit chat UI
+│   │   └── styles/
 │   ├── backend/
 │   │   ├── api.py                      <- FastAPI backend
 │   │   └── chat_history.py             <- Persistent chat storage

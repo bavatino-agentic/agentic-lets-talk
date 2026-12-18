@@ -5,7 +5,7 @@
       "\\b(hey there|howdy|greetings)\\b",
       "\\b(what's up|sup|yo)\\b"
     ],
-    "answer": "Hello! Ask me about Let's Talk features, plans, integrations, pricing, or troubleshooting."
+    "answer": "Hello! I am a helpful assistant. Ask me about something."
   },
   "thanks": {
     "patterns": [

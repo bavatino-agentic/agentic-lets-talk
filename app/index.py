@@ -1,7 +1,7 @@
 """
 chatbot.py — Streamlit Chatbot Frontend
 Full chat UI with message history, source display, and confidence indicator.
-Run with: streamlit run app/frontend/chatbot.py
+Run with: streamlit run app/index.py
 """
 
 import sqlite3
@@ -9,6 +9,7 @@ import threading
 import time
 import uuid
 import re
+import json
 from datetime import datetime
 from html import escape
 from pathlib import Path
@@ -21,6 +22,8 @@ from app.core.issue_logging import get_issue_logger
 
 API_URL = "http://localhost:8000"
 issue_logger = get_issue_logger()
+frontend_dir = Path(__file__).resolve().parent / "frontend"
+project_root = Path(__file__).resolve().parents[1]
 
 
 @st.cache_resource
@@ -30,14 +33,51 @@ def request_store():
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
     page_title="Bavatino - Let's Talk",
-    page_icon=Path(__file__).with_name("assets") / "favicon_io" / "favicon-32x32.png",
+    page_icon=frontend_dir / "assets" / "favicon_io" / "favicon-32x32.png",
     layout="wide",
     initial_sidebar_state="auto",
 )
 
+# Apply the saved theme before custom CSS and application content are rendered.
+components.html(
+    """
+    <script>
+    (function() {
+        const parentWin = window.parent;
+        const theme = parentWin.localStorage.getItem('bavatino-theme') === 'dark'
+            ? 'dark'
+            : 'light';
+        parentWin.document.documentElement.dataset.theme = theme;
+        if (parentWin.document.body) parentWin.document.body.dataset.theme = theme;
+        const savedChatId = parentWin.localStorage.getItem('bavatino-active-chat');
+        const url = new URL(parentWin.location.href);
+        if (savedChatId && !url.searchParams.has('chat_id')) {
+            url.searchParams.set('chat_id', savedChatId);
+            parentWin.location.replace(url);
+        }
+        parentWin.__bavatinoReady?.();
+    })();
+    </script>
+    """,
+    height=0,
+)
+
 # Custom CSS
-css_path = Path(__file__).with_name("styles") / "chatbot.css"
+css_path = frontend_dir / "styles" / "chatbot.css"
 st.markdown(f"<style>{css_path.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
+suggestions_path = project_root / "data" / "suggestions.json"
+
+
+@st.cache_data
+def load_suggestions(path: str):
+    suggestions = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(suggestions, list) or not all(
+        isinstance(item, dict)
+        and all(isinstance(item.get(key), str) and item[key] for key in ("label", "question", "category"))
+        for item in suggestions
+    ):
+        raise ValueError("Suggestion data must contain label, question, and category strings")
+    return suggestions
 
 
 def render_response_header(latency_ms):
@@ -94,12 +134,13 @@ if "request_in_progress" not in st.session_state:
 if "active_request" not in st.session_state:
     st.session_state.active_request = None
 if "current_chat_id" not in st.session_state:
-    st.session_state.current_chat_id = None
+    st.session_state.current_chat_id = st.query_params.get("chat_id") or None
     if any(message["role"] == "user" for message in st.session_state.messages):
         st.session_state.current_chat_id = history_call(
             chat_history.create_chat, st.session_state.messages
         )
 if st.session_state.current_chat_id:
+    st.query_params["chat_id"] = st.session_state.current_chat_id
     st.session_state.messages = history_call(
         chat_history.load_messages, st.session_state.current_chat_id
     )
@@ -127,7 +168,7 @@ def stop_request():
 with st.sidebar:
     st.markdown('<div class="brand-logo-wrap">', unsafe_allow_html=True)
     st.image(
-        Path(__file__).with_name("assets") / "bavatino-logo-white.png",
+        frontend_dir / "assets" / "bavatino-logo-white.png",
         width=260,
     )
     st.markdown('</div>', unsafe_allow_html=True)
@@ -289,14 +330,12 @@ if not st.session_state.messages and not st.session_state.pending_question:
         '</div>',
         unsafe_allow_html=True,
     )
-    suggestions = [
-        ("Product", "What is Let's Talk, and how can you help me?", "product"),
-        ("Features", "What task management features does Let's Talk include?", "features"),
-        ("Pricing", "What is the difference between the Free, Pro, and Enterprise plans?", "pricing"),
-        ("Troubleshooting", "How can I troubleshoot a login issue?", "troubleshooting"),
-    ]
+    suggestions = load_suggestions(str(suggestions_path))
     st.markdown('<div class="suggestion-list">', unsafe_allow_html=True)
-    for i, (label, question, category) in enumerate(suggestions):
+    for i, suggestion in enumerate(suggestions):
+        label = suggestion["label"]
+        question = suggestion["question"]
+        category = suggestion["category"]
         if st.button(
             f"{label}: {question}",
             use_container_width=True,
@@ -365,7 +404,7 @@ if prompt := st.chat_input("Ask anything..."):
     st.rerun()
 
 st.markdown(
-    '<div class="app-footer">The Agent could make mistakes. Please verify carefully.</div>',
+    '<div class="app-footer" aria-live="off">The Agent could make mistakes. Please verify carefully.</div>',
     unsafe_allow_html=True,
 )
 
@@ -375,6 +414,18 @@ components.html(
     (function() {
         const parentWin = window.parent;
         const doc = parentWin.document;
+        const activeChatId = __ACTIVE_CHAT_ID__;
+        if (activeChatId) {
+            parentWin.localStorage.setItem('bavatino-active-chat', activeChatId);
+            const url = new URL(parentWin.location.href);
+            url.searchParams.set('chat_id', activeChatId);
+            parentWin.history.replaceState(null, '', url);
+        } else {
+            parentWin.localStorage.removeItem('bavatino-active-chat');
+            const url = new URL(parentWin.location.href);
+            url.searchParams.delete('chat_id');
+            parentWin.history.replaceState(null, '', url);
+        }
         function updateThemeButton(button, theme) {
             const isDark = theme === 'dark';
             button.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
@@ -385,6 +436,7 @@ components.html(
                 : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5 8.5 8.5 0 1 0 20.5 14.6Z"></path></svg>';
         }
         function applyTheme(theme) {
+            doc.documentElement.dataset.theme = theme;
             doc.body.dataset.theme = theme;
             parentWin.localStorage.setItem('bavatino-theme', theme);
             const button = doc.querySelector('.theme-toggle');
@@ -403,8 +455,10 @@ components.html(
             });
             toolbar.insertBefore(button, toolbar.firstChild);
         }
-        const savedTheme = parentWin.localStorage.getItem('bavatino-theme');
-        applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : 'light');
+        const savedTheme = doc.documentElement.dataset.theme
+            || parentWin.localStorage.getItem('bavatino-theme')
+            || 'light';
+        applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
         function positionWelcome() {
             if (!doc.querySelector('.main-header')) return;
             const main = doc.querySelector('.stMain');
@@ -425,12 +479,25 @@ components.html(
             stopWrap.style.margin = '0';
             stopWrap.style.zIndex = '102';
         }
+        function placeFooter() {
+            const footer = doc.querySelector('.app-footer');
+            const bottom = doc.querySelector('[data-testid="stBottom"]');
+            if (footer && bottom && footer.parentElement !== bottom) {
+                bottom.appendChild(footer);
+            }
+            if (footer && bottom) {
+                bottom.style.paddingBottom = '26px';
+                bottom.style.isolation = 'isolate';
+                footer.style.zIndex = '1003';
+            }
+        }
         if (parentWin.__stopBtnCleanup) {
             parentWin.__stopBtnCleanup();
         }
         const mo = new MutationObserver(() => {
             ensureThemeToggle();
             alignStopButton();
+            placeFooter();
         });
         mo.observe(doc.body, { childList: true, subtree: true });
         const ro = new ResizeObserver(alignStopButton);
@@ -444,6 +511,7 @@ components.html(
             parentWin.removeEventListener('scroll', alignStopButton, true);
         };
         ensureThemeToggle();
+        placeFooter();
         alignStopButton();
         parentWin.requestAnimationFrame(alignStopButton);
         positionWelcome();
@@ -454,6 +522,6 @@ components.html(
         );
     })();
     </script>
-    """,
+    """.replace("__ACTIVE_CHAT_ID__", json.dumps(st.session_state.current_chat_id)),
     height=0,
 )
