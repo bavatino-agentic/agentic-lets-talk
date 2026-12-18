@@ -279,11 +279,6 @@ header,
     object-fit: contain;
 }
 
-[data-testid="stSidebar"] .brand-logo-wrap + [data-testid="stImage"] {
-    display: flex;
-    justify-content: flex-start;
-}
-
 [data-testid="stSidebar"] [data-testid="stTextInput"] {
     position: relative;
 }
