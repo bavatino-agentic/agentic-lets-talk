@@ -1,5 +1,5 @@
 """
-chatbot.py — Streamlit Chatbot Frontend
+index.py — Streamlit Chatbot Frontend
 Full chat UI with message history, source display, and confidence indicator.
 Run with: streamlit run app/index.py
 """
