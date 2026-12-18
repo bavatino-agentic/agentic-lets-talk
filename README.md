@@ -19,9 +19,10 @@ lets-talk/
 ├── app/
 │   ├── index.py                        <- Streamlit chat UI
 │   ├── frontend/
-│   │   └── styles/
+│   │   ├── styles/                     <- Chat UI styling
+│   │   └── assets/                     <- Logo and favicon assets
 │   ├── backend/
-│   │   ├── api.py                      <- FastAPI backend
+│   │   ├── conn.py                     <- FastAPI backend connection
 │   │   └── chat_history.py             <- Persistent chat storage
 │   └── core/
 │       ├── models/                     <- LLM and local model clients
@@ -32,6 +33,7 @@ lets-talk/
 │       ├── rag_engine.py               <- Backward-compatible engine facade
 │       └── issue_logging.py            <- Shared runtime logging
 ├── data/
+│   ├── suggestions.json                <- Welcome-screen suggestions
 │   ├── dataset/
 │   │   ├── pricing/
 │   │   ├── features/
