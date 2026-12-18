@@ -9,6 +9,7 @@ import threading
 import time
 import uuid
 import re
+import json
 from datetime import datetime
 from html import escape
 from pathlib import Path
@@ -33,6 +34,30 @@ st.set_page_config(
     page_icon=Path(__file__).with_name("assets") / "favicon_io" / "favicon-32x32.png",
     layout="wide",
     initial_sidebar_state="auto",
+)
+
+# Apply the saved theme before custom CSS and application content are rendered.
+components.html(
+    """
+    <script>
+    (function() {
+        const parentWin = window.parent;
+        const theme = parentWin.localStorage.getItem('bavatino-theme') === 'dark'
+            ? 'dark'
+            : 'light';
+        parentWin.document.documentElement.dataset.theme = theme;
+        if (parentWin.document.body) parentWin.document.body.dataset.theme = theme;
+        const savedChatId = parentWin.localStorage.getItem('bavatino-active-chat');
+        const url = new URL(parentWin.location.href);
+        if (savedChatId && !url.searchParams.has('chat_id')) {
+            url.searchParams.set('chat_id', savedChatId);
+            parentWin.location.replace(url);
+        }
+        parentWin.__bavatinoReady?.();
+    })();
+    </script>
+    """,
+    height=0,
 )
 
 # Custom CSS
@@ -94,12 +119,13 @@ if "request_in_progress" not in st.session_state:
 if "active_request" not in st.session_state:
     st.session_state.active_request = None
 if "current_chat_id" not in st.session_state:
-    st.session_state.current_chat_id = None
+    st.session_state.current_chat_id = st.query_params.get("chat_id") or None
     if any(message["role"] == "user" for message in st.session_state.messages):
         st.session_state.current_chat_id = history_call(
             chat_history.create_chat, st.session_state.messages
         )
 if st.session_state.current_chat_id:
+    st.query_params["chat_id"] = st.session_state.current_chat_id
     st.session_state.messages = history_call(
         chat_history.load_messages, st.session_state.current_chat_id
     )
@@ -375,6 +401,18 @@ components.html(
     (function() {
         const parentWin = window.parent;
         const doc = parentWin.document;
+        const activeChatId = __ACTIVE_CHAT_ID__;
+        if (activeChatId) {
+            parentWin.localStorage.setItem('bavatino-active-chat', activeChatId);
+            const url = new URL(parentWin.location.href);
+            url.searchParams.set('chat_id', activeChatId);
+            parentWin.history.replaceState(null, '', url);
+        } else {
+            parentWin.localStorage.removeItem('bavatino-active-chat');
+            const url = new URL(parentWin.location.href);
+            url.searchParams.delete('chat_id');
+            parentWin.history.replaceState(null, '', url);
+        }
         function updateThemeButton(button, theme) {
             const isDark = theme === 'dark';
             button.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
@@ -385,6 +423,7 @@ components.html(
                 : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5 8.5 8.5 0 1 0 20.5 14.6Z"></path></svg>';
         }
         function applyTheme(theme) {
+            doc.documentElement.dataset.theme = theme;
             doc.body.dataset.theme = theme;
             parentWin.localStorage.setItem('bavatino-theme', theme);
             const button = doc.querySelector('.theme-toggle');
@@ -403,8 +442,10 @@ components.html(
             });
             toolbar.insertBefore(button, toolbar.firstChild);
         }
-        const savedTheme = parentWin.localStorage.getItem('bavatino-theme');
-        applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : 'light');
+        const savedTheme = doc.documentElement.dataset.theme
+            || parentWin.localStorage.getItem('bavatino-theme')
+            || 'light';
+        applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
         function positionWelcome() {
             if (!doc.querySelector('.main-header')) return;
             const main = doc.querySelector('.stMain');
@@ -454,6 +495,6 @@ components.html(
         );
     })();
     </script>
-    """,
+    """.replace("__ACTIVE_CHAT_ID__", json.dumps(st.session_state.current_chat_id)),
     height=0,
 )
