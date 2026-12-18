@@ -30,9 +30,9 @@ def request_store():
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
     page_title="Bavatino - Let's Talk",
-    page_icon="💬",
+    page_icon=Path(__file__).with_name("assets") / "favicon_io" / "favicon-32x32.png",
     layout="wide",
-    initial_sidebar_state="expanded",
+    initial_sidebar_state="auto",
 )
 
 # Custom CSS
@@ -63,10 +63,11 @@ def render_confidence(confidence):
 
 
 def format_answer(answer):
+    escaped_currency = re.sub(r"(?<!\\)\$(?=\d)", r"\\$", answer)
     return re.sub(
         r"(?im)^Source:\s*(.+?)\s*$",
         lambda match: f"*Source: {match.group(1)}*",
-        answer,
+        escaped_currency,
     )
 
 
@@ -124,17 +125,16 @@ def stop_request():
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
-    st.markdown(
-        '<div class="brand" aria-label="Bavatino - Intelligent Professional Assistant">'
-        '<div class="brand-name">Bavatino</div>'
-        '<div class="brand-subtitle">Intelligent Professional Assistant</div>'
-        '</div>',
-        unsafe_allow_html=True,
+    st.markdown('<div class="brand-logo-wrap">', unsafe_allow_html=True)
+    st.image(
+        Path(__file__).with_name("assets") / "bavatino-logo-white.png",
+        width=260,
     )
+    st.markdown('</div>', unsafe_allow_html=True)
     search = st.text_input("Find a conversation", placeholder="Find a conversation", label_visibility="collapsed")
     chats = history_call(chat_history.list_chats)
     st.markdown(
-        f'<div class="chat-list-heading"><span>My chats ({len(chats)})</span></div>',
+        f'<div class="chat-list-heading"><span>My conversations ({len(chats)})</span></div>',
         unsafe_allow_html=True,
     )
     matching_chats = [chat for chat in chats if search.casefold() in chat["title"].casefold()]
@@ -157,7 +157,7 @@ with st.sidebar:
                 st.session_state.chat_error = None
                 st.rerun()
     with st.container(key="sidebar_footer"):
-        if st.button("New conversation 💬", use_container_width=True, key="new_chat"):
+        if st.button("New conversation", use_container_width=True, key="new_chat", icon=":material/comment:"):
             if st.session_state.active_request:
                 stop_request()
             st.session_state.messages = []
@@ -281,7 +281,12 @@ def processing_request():
 # ── Welcome message (only when chat is empty and no pending question) ─────────
 if not st.session_state.messages and not st.session_state.pending_question:
     st.markdown(
-        '<div class="main-header">Hello friend,<br>let\'s talk!<span class="main-subtitle">Start a conversation with Assistant for instant support.<br>When needed, it will connect you with the team or create a case.</span></div>',
+        '<div class="main-header">'
+        '<span class="welcome-eyebrow">Bavatino intelligent assistant</span>'
+        '<span class="welcome-title">Hello friend,<br><span>let\'s talk.</span></span>'
+        '<span class="main-subtitle">Get precise, source-based guidance for Let\'s Talk.<br>'
+        'Choose a topic below or ask anything in the conversation box.</span>'
+        '</div>',
         unsafe_allow_html=True,
     )
     suggestions = [
@@ -293,7 +298,7 @@ if not st.session_state.messages and not st.session_state.pending_question:
     st.markdown('<div class="suggestion-list">', unsafe_allow_html=True)
     for i, (label, question, category) in enumerate(suggestions):
         if st.button(
-            f"•  {label}: {question}",
+            f"{label}: {question}",
             use_container_width=True,
             key=f"sug_{i}",
         ):
@@ -370,6 +375,41 @@ components.html(
     (function() {
         const parentWin = window.parent;
         const doc = parentWin.document;
+        function updateThemeButton(button, theme) {
+            const isDark = theme === 'dark';
+            button.setAttribute('aria-label', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+            button.setAttribute('title', isDark ? 'Switch to light mode' : 'Switch to dark mode');
+            button.setAttribute('aria-pressed', String(isDark));
+            button.innerHTML = isDark
+                ? '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"></circle><path d="M12 2v2M12 20v2M4.93 4.93l1.42 1.42M17.65 17.65l1.42 1.42M2 12h2M20 12h2M4.93 19.07l1.42-1.42M17.65 6.35l1.42-1.42"></path></svg>'
+                : '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.6A8.5 8.5 0 0 1 9.4 3.5 8.5 8.5 0 1 0 20.5 14.6Z"></path></svg>';
+        }
+        function applyTheme(theme) {
+            doc.body.dataset.theme = theme;
+            parentWin.localStorage.setItem('bavatino-theme', theme);
+            const button = doc.querySelector('.theme-toggle');
+            if (button) updateThemeButton(button, theme);
+        }
+        function ensureThemeToggle() {
+            const toolbar = doc.querySelector('[data-testid="stToolbar"]');
+            if (!toolbar || toolbar.querySelector('.theme-toggle')) return;
+            const button = doc.createElement('button');
+            button.type = 'button';
+            button.className = 'theme-toggle';
+            const currentTheme = doc.body.dataset.theme || 'light';
+            updateThemeButton(button, currentTheme);
+            button.addEventListener('click', () => {
+                applyTheme(doc.body.dataset.theme === 'dark' ? 'light' : 'dark');
+            });
+            toolbar.insertBefore(button, toolbar.firstChild);
+        }
+        const savedTheme = parentWin.localStorage.getItem('bavatino-theme');
+        applyTheme(savedTheme === 'dark' || savedTheme === 'light' ? savedTheme : 'light');
+        function positionWelcome() {
+            if (!doc.querySelector('.main-header')) return;
+            const main = doc.querySelector('.stMain');
+            if (main) main.scrollTop = 0;
+        }
         function alignStopButton() {
             const submitBtn = doc.querySelector('[data-testid="stChatInputSubmitButton"]');
             const stopWrap = doc.querySelector('.st-key-stop_request');
@@ -388,7 +428,10 @@ components.html(
         if (parentWin.__stopBtnCleanup) {
             parentWin.__stopBtnCleanup();
         }
-        const mo = new MutationObserver(alignStopButton);
+        const mo = new MutationObserver(() => {
+            ensureThemeToggle();
+            alignStopButton();
+        });
         mo.observe(doc.body, { childList: true, subtree: true });
         const ro = new ResizeObserver(alignStopButton);
         ro.observe(doc.body);
@@ -400,8 +443,15 @@ components.html(
             parentWin.removeEventListener('resize', alignStopButton);
             parentWin.removeEventListener('scroll', alignStopButton, true);
         };
+        ensureThemeToggle();
         alignStopButton();
         parentWin.requestAnimationFrame(alignStopButton);
+        positionWelcome();
+        const welcomePositioner = parentWin.setInterval(positionWelcome, 100);
+        parentWin.setTimeout(
+            () => parentWin.clearInterval(welcomePositioner),
+            2500
+        );
     })();
     </script>
     """,

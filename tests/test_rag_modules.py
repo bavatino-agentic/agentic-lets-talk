@@ -28,6 +28,7 @@ from app.core.rag.edge_learning import (
 )
 from app.core.rag.input_moderation import moderate_input
 from app.core.rag.retriever import Retriever
+from app.core.rag.retriever import reciprocal_rank_fusion
 
 
 class GenerationTests(unittest.TestCase):
@@ -89,6 +90,7 @@ class RetrieverTests(unittest.TestCase):
     def test_retrieve_applies_category_and_reranker_order(self):
         collection = Mock()
         collection.query.return_value = {
+            "ids": [["pricing_0", "billing_0"]],
             "documents": [["first", "second"]],
             "metadatas": [[{"doc_id": "first"}, {"doc_id": "second"}]],
         }
@@ -97,11 +99,15 @@ class RetrieverTests(unittest.TestCase):
         reranker = Mock()
         reranker.predict.return_value = [0.2, 0.9]
 
-        results = Retriever(collection, encoder, reranker).retrieve(
+        chunks = [
+            {"text": "first", "doc_id": "pricing", "chunk_idx": 0, "category": "pricing"},
+            {"text": "second", "doc_id": "billing", "chunk_idx": 0, "category": "billing"},
+        ]
+        results = Retriever(collection, encoder, reranker, chunks).retrieve(
             "question", "pricing"
         )
 
-        self.assertEqual(results[0]["meta"]["doc_id"], "second")
+        self.assertEqual(results[0]["meta"]["doc_id"], "billing")
         self.assertEqual(
             collection.query.call_args.kwargs["where"], {"category": "pricing"}
         )
@@ -109,6 +115,7 @@ class RetrieverTests(unittest.TestCase):
     def test_retrieve_rejects_unrelated_questions(self):
         collection = Mock()
         collection.query.return_value = {
+            "ids": [["product_0"]],
             "documents": [["unrelated"]],
             "metadatas": [[{"doc_id": "product"}]],
         }
@@ -117,9 +124,22 @@ class RetrieverTests(unittest.TestCase):
         reranker = Mock()
         reranker.predict.return_value = [-10.5]
 
-        results = Retriever(collection, encoder, reranker).retrieve("asdf qwer")
+        chunks = [
+            {"text": "unrelated", "doc_id": "product", "chunk_idx": 0, "category": "product"}
+        ]
+        results = Retriever(collection, encoder, reranker, chunks).retrieve("asdf qwer")
 
         self.assertEqual(results, [])
+
+    def test_rrf_fuses_semantic_and_bm25_rankings(self):
+        fused = reciprocal_rank_fusion(
+            [
+                ["semantic_first", "shared", "semantic_only"],
+                ["shared", "bm25_first"],
+            ]
+        )
+
+        self.assertEqual(fused[0], "shared")
 
 
 class EvaluationTests(unittest.TestCase):

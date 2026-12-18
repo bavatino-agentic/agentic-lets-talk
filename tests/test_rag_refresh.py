@@ -10,7 +10,7 @@ class RAGRefreshTests(unittest.TestCase):
         pipeline.refresh_lock = __import__("threading").Lock()
         pipeline.system_prompt = "old"
         pipeline.user_template = "old"
-        pipeline.index_checksum = "old:lets-talk"
+        pipeline.index_checksum = "old:lets-talk:v2"
         pipeline.encoder = Mock()
         pipeline.reranker = Mock()
         new_collection = Mock()
@@ -24,14 +24,23 @@ class RAGRefreshTests(unittest.TestCase):
             patch("app.core.rag.pipeline.dataset_checksum", return_value="new"),
             patch(
                 "app.core.rag.pipeline.load_or_build_index",
-                return_value=([{"text": "new"}], Mock(), new_collection),
+                return_value=(
+                    [{
+                        "text": "new",
+                        "doc_id": "new",
+                        "chunk_idx": 0,
+                        "category": "product",
+                    }],
+                    Mock(),
+                    new_collection,
+                ),
             ),
         ):
             pipeline.refresh_knowledge()
 
         self.assertEqual(pipeline.system_prompt, "new")
         self.assertEqual(pipeline.user_template, "new")
-        self.assertEqual(pipeline.chunks, [{"text": "new"}])
+        self.assertEqual(pipeline.chunks[0]["text"], "new")
         self.assertIs(pipeline.collection, new_collection)
         self.assertIs(pipeline.retriever.collection, new_collection)
 
