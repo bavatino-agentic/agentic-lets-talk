@@ -3,12 +3,8 @@
 
 **Powered by Bavatino, an Intelligent Professional Assistant.**
 
-Bavatino is designed to bridge your professional work and everyday personal life seamlessly. Powered by an advanced Agentic RAG (Retrieval-Augmented Generation)
-platform, Bavatino goes beyond passive chat responses to act as a proactive digital
-partner. Whether you are leading complex workplace projects or organizing daily
-personal routines, it dynamically retrieves context from documents, emails,
-calendars, and live sources to support information synthesis, planning, scheduling,
-task execution, and reporting—giving you back time and mental clarity.
+Bavatino is designed to bridge your professional work and everyday personal life seamlessly. Powered by an advanced Agentic RAG (Retrieval-Augmented Generation) platform, Bavatino goes beyond passive chat responses to act as a proactive digital partner. Whether you are leading complex workplace projects or organizing daily
+personal routines, it dynamically retrieves context from documents, emails, calendars, and live sources to support information synthesis, planning, scheduling, task execution, and reporting—giving you back time and mental clarity.
 
 ---
 
@@ -55,20 +51,21 @@ lets-talk/
 
 ### Step 1 — Create a virtual environment
 
-Open a terminal (in VS Code: Terminal -> New Terminal) and run:
+Open a terminal (in VS Code: Terminal -> New Terminal) / PowerShell and run:
 
 ```bash
-python -m venv .genai_venv                  # py -m venv .genai_venv
-source .genai_venv/bin/activate             # Windows: .genai_venv\Scripts\activate
+py -m venv .venv                            # python.exe -m venv .venv
+.venv\Scripts\activate                      # macOS/Linux: source .venv/bin/activate
 ```
 
-You should see `(.genai_venv)` at the start of the prompt.
+You should see `(.venv)` at the start of the prompt.
 
 ---
 
 ### Step 2 — Install dependencies and libraries
 
 ```bash
+py -m pip install --upgrade pip             # Upgrade new pip version
 pip install -r requirements.txt             # This takes 3-5 minutes on first run.
 ```
 
@@ -100,13 +97,10 @@ LLM_API_KEY=your_api_key_here
 LLM_MODEL=your-model-name
 ```
 
-The template includes Gemini values for a ready example. `LLM_API_KEY` may be
-omitted for local providers that do not require authentication.
+The template includes Gemini values for a ready example. `LLM_API_KEY` may be omitted for local providers that do not require authentication.
 
-The embedding and reranking models are downloaded from Hugging Face on the
-first run. Their repositories are public, so a Hugging Face token is not
-required. If downloads are rate-limited, create a read-only token at
-<https://huggingface.co/settings/tokens> and add it to `.env` as `HF_TOKEN`.
+The embedding and reranking models are downloaded from Hugging Face on the first run. Their repositories are public, so a Hugging Face token is not required.
+If downloads are rate-limited, create a read-only token at <https://huggingface.co/settings/tokens> and add it to `.env` as `HF_TOKEN`.
 
 *To use Ollama instead, make sure Ollama is running and configure:*
 
@@ -127,7 +121,7 @@ ollama pull qwen2.5:1.5b
 ### Step 5 — Launch the app
 
 ```bash
-python run.py        #re-run local server anytime: .\.genai_venv\Scripts\python.exe -m uvicorn app.api:app --port 8000 
+python run.py        #re-run: .\.venv\Scripts\python.exe -m uvicorn app.api:app --port 8000 
 ```
 
 That is it. This single command:
@@ -146,11 +140,9 @@ To stop: press Ctrl+C in the terminal.
 
 ## RAG Development and Evaluation Workflow
 
-Production RAG behavior is implemented as Python modules under `app/core/`.
-The notebooks remain optional exploration and learning references; running them
-is no longer required to build, start, evaluate, or operate the application.
-This is a retrieval-and-validation workflow, not base-model training or
-fine-tuning.
+Production RAG behavior is implemented as Python modules under `app/core/`. 
+The notebooks remain optional exploration and learning references; running them is no longer required to build, start, evaluate, or operate the application.
+This is a retrieval-and-validation workflow, not base-model training or fine-tuning.
 
 ```mermaid
 flowchart LR
@@ -178,62 +170,46 @@ flowchart LR
 | Query observability | `app/core/observability/queries.py` |
 | Human review and feedback | `app/core/feedback/review.py` |
 
-Conversational edge cases are configured in `data/edge_cases.json`. Each
-category supports exact `phrases`, regular-expression `patterns`, and a single
-`answer`. The file is reloaded automatically when it changes, so greetings,
-farewells, gratitude, motivation, disappointment, noise, and off-topic
-responses can be updated without changing Python code.
+Conversational edge cases are configured in `data/edge_cases.json`. Each category supports exact `phrases`, regular-expression `patterns`, and a single `answer`. 
+The file is reloaded automatically when it changes, so greetings, farewells, gratitude, motivation, disappointment, noise, and off-topic responses can be updated without changing Python code.
 
-AI policy enforcement is configured separately in `data/policies.json` and
-executed by `app/core/gateway/input_guard.py`. Provider access for RAG generation
-and background learning is centralized in `app/core/gateway/client.py`.
-Unmatched user input is evaluated asynchronously for possible new policy
-patterns. Proposals are stored in `data/policy_proposals.jsonl` without the raw
-question, independently judged, and applied only when confidence is at least
-`0.95`.
+AI policy enforcement is configured separately in `data/policies.json` and executed by `app/core/gateway/input_guard.py`.
+Provider access for RAG generation and background learning is centralized in `app/core/gateway/client.py`. 
+Unmatched user input is evaluated asynchronously for possible new policy patterns. Proposals are stored in `data/policy_proposals.jsonl` without the raw question, independently judged, and applied only when confidence is at least `0.95`.
 
-When a question has no relevant documentation, the LLM also classifies it in a
-background thread. Candidate conversational edge cases are deduplicated into
-`data/edge_case_proposals.jsonl`. A separate model-as-judge prompt validates the
-category, phrase fidelity, response safety, and absence of factual or account
-intent. Proposals judged valid with confidence of at least `0.90` are marked
-`approved: true`; the next query adds them to `data/edge_cases.json`. Judge
-reason and confidence remain in the queue for audit. Rejected proposals retain
-`approved: false`.
+When a question has no relevant documentation, the LLM also classifies it in a background thread. Candidate conversational edge cases are deduplicated into `data/edge_case_proposals.jsonl`.
+A separate model-as-judge prompt validates the category, phrase fidelity, response safety, and absence of factual or account intent.
+Proposals judged valid with confidence of at least `0.90` are marked `approved: true`; the next query adds them to `data/edge_cases.json`.
+Judge reason and confidence remain in the queue for audit. Rejected proposals retain `approved: false`.
 
-Low-confidence, non-noise questions are automatically deduplicated into
-`data/review_queue.jsonl`. A maintainer can record trusted human review
-decisions with `save_feedback()` in `app/core/feedback/review.py`. Reviewed
-edits are stored in `data/feedback.jsonl` and exported into
-`data/dataset/product/reviewed_answers.txt`. The next query detects the change
-and refreshes the vector index, so approved corrections become retrievable
-without restarting the application.
+Low-confidence, non-noise questions are automatically deduplicated into `data/review_queue.jsonl`.
+A maintainer can record trusted human review decisions with `save_feedback()` in `app/core/feedback/review.py`.
+Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/product/reviewed_answers.txt`.
+The next query detects the change and refreshes the vector index, so approved corrections become retrievable without restarting the application.
 
 ### Execution Instructions
 
 1. Configure the provider values in `.env`.
+
 2. Build or refresh the persistent index:
 
 ```powershell
-.\.genai_venv\Scripts\python.exe -m app.core.rag.indexer
+.\.venv\Scripts\python.exe -m app.core.rag.indexer
 ```
 
 3. Run the retrieval and answer evaluation workflow:
 
 ```powershell
-.\.genai_venv\Scripts\python.exe -m app.core.evaluation.runner
+.\.venv\Scripts\python.exe -m app.core.evaluation.runner
 ```
 
 4. Start the production API and UI:
 
 ```powershell
-.\.genai_venv\Scripts\python.exe run.py
+.\.venv\Scripts\python.exe run.py
 ```
 
-The index automatically rebuilds when files under `data/dataset/` change. Add
-failing production questions to `DEFAULT_GOLDEN_SET` in
-`app/core/evaluation/runner.py` or load review-derived cases with
-`feedback_to_golden()` from `app/core/feedback/review.py`.
+The index automatically rebuilds when files under `data/dataset/` change. Add failing production questions to `DEFAULT_GOLDEN_SET` in `app/core/evaluation/runner.py` or load review-derived cases with `feedback_to_golden()` from `app/core/feedback/review.py`.
 
 ---
 
@@ -291,9 +267,7 @@ The index will be rebuilt automatically on next launch.
 
 ## Troubleshooting
 
-Application startup failures, API errors, and chatbot request errors are recorded
-in `issue.log` at the project root. Entries include timestamps, process IDs, and
-error categories or HTTP status codes, but not questions, answers, or API keys.
+Application startup failures, API errors, and chatbot request errors are recorded in `issue.log` at the project root. Entries include timestamps, process IDs, and error categories or HTTP status codes, but not questions, answers, or API keys.
 The file is created when the application starts and is excluded from Git.
 
 Problem                         | Fix
@@ -317,9 +291,7 @@ Slow first startup              | Normal — embedding ~30 docs takes ~30 second
 - Experiments and debugging
 - Human-review workflows
 
-The notebooks/ folder contains 9 step-by-step notebooks that walk through building this system from scratch, one concept at a time.
-
-Open them in Jupyter Lab or upload to Google Colab for cloud computing
+The notebooks/ folder contains 9 step-by-step notebooks that walk through building this system from scratch, one concept at a time. Open them in Jupyter Lab or upload to Google Colab for cloud computing
 
 ### Using Jupyter Lab
 
@@ -329,6 +301,7 @@ Open them in Jupyter Lab or upload to Google Colab for cloud computing
 
 ```
 
-*Or upload them to Google Colab at* <https://colab.research.google.com/>
+### Or upload them to Google Colab
+- URL: <https://colab.research.google.com/>
 
 ---

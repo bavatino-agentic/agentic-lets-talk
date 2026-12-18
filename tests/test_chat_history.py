@@ -23,7 +23,7 @@ class ChatHistoryTests(unittest.TestCase):
         self.addCleanup(self.temp_dir.cleanup)
         self.addCleanup(self.path_patch.stop)
         self.addCleanup(self.logger_patch.stop)
-        self.app_path = str(Path(__file__).resolve().parents[1] / "app" / "chatbot.py")
+        self.app_path = str(Path(__file__).resolve().parents[1] / "app" / "index.py")
 
     def test_create_search_reopen_and_persist_conversations(self):
         response = requests.Response()

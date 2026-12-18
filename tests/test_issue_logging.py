@@ -63,7 +63,7 @@ class IssueLoggingTests(unittest.TestCase):
         response.status_code = 503
         response.url = "http://localhost:8000/query"
         response._content = b'{"detail":"sensitive provider detail"}'
-        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app" / "chatbot.py")).run()
+        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app" / "index.py")).run()
         with patch("requests.post", return_value=response):
             app.chat_input[0].set_value("private question").run()
         self.assertFalse(app.exception)
