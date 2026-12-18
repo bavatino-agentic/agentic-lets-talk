@@ -13,8 +13,11 @@ from app.core.settings import (
 )
 
 
+INDEX_FORMAT = 2
+
+
 def load_or_build_index(encoder):
-    checksum = f"{dataset_checksum()}:{COLLECTION_NAME}"
+    checksum = f"{dataset_checksum()}:{COLLECTION_NAME}:v{INDEX_FORMAT}"
     saved_checksum = CHECKSUM_PATH.read_text().strip() if CHECKSUM_PATH.exists() else ""
 
     if checksum == saved_checksum and CHUNKS_PATH.exists():

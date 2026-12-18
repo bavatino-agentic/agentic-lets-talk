@@ -14,7 +14,7 @@ from app.core.rag.documents import dataset_checksum, format_context
 from app.core.rag.edge_cases import short_circuit_question
 from app.core.rag.edge_learning import apply_approved_edge_cases, propose_edge_case
 from app.core.rag.generation import confidence_for, generate_answer, validate_answer
-from app.core.rag.indexer import load_or_build_index
+from app.core.rag.indexer import INDEX_FORMAT, load_or_build_index
 from app.core.rag.prompts import load_prompts
 from app.core.rag.retriever import Retriever
 from app.core.settings import (
@@ -38,8 +38,10 @@ class RAGPipeline:
         self.gateway = AIGateway(self.client, self.model)
         self.system_prompt, self.user_template = load_prompts()
         self.chunks, self.database, self.collection = load_or_build_index(self.encoder)
-        self.retriever = Retriever(self.collection, self.encoder, self.reranker)
-        self.index_checksum = f"{dataset_checksum()}:{COLLECTION_NAME}"
+        self.retriever = Retriever(
+            self.collection, self.encoder, self.reranker, self.chunks
+        )
+        self.index_checksum = f"{dataset_checksum()}:{COLLECTION_NAME}:v{INDEX_FORMAT}"
         self.refresh_lock = threading.Lock()
         print(f"RAG engine ready — {len(self.chunks)} chunks, model: {self.model}")
 
@@ -47,7 +49,9 @@ class RAGPipeline:
         with self.refresh_lock:
             export_approved_corrections(FEEDBACK_FILE, LEARNED_DOCUMENT)
             self.system_prompt, self.user_template = load_prompts()
-            current_checksum = f"{dataset_checksum()}:{COLLECTION_NAME}"
+            current_checksum = (
+                f"{dataset_checksum()}:{COLLECTION_NAME}:v{INDEX_FORMAT}"
+            )
             if current_checksum == self.index_checksum:
                 return
 
@@ -56,6 +60,7 @@ class RAGPipeline:
                 self.collection,
                 self.encoder,
                 self.reranker,
+                self.chunks,
             )
             self.index_checksum = current_checksum
 

@@ -1,4 +1,4 @@
-lets-talk — Performance Issues
+Let's Talk — Performance Issues
 
 lets-talk is running slowly in my browser.
 Try clearing your browser cache and cookies then reload the page. lets-talk works best in Chrome, Firefox, or Edge with the latest browser version. Disable browser extensions one by one to check if an extension is interfering. If the issue persists across browsers, check the lets-talk status page at status.lets-talk.io.
@@ -10,7 +10,7 @@ The mobile app is slow or crashing.
 Ensure the lets-talk mobile app is updated to the latest version from the App Store or Google Play. Restart the app and if necessary log out and log back in. Clear the app cache from your device settings if the problem persists.
 
 Notifications are delayed.
-Notification delays are usually caused by email provider filtering or mobile push notification settings. Check that notifications are enabled for lets-talk in your device settings. For email notifications, check your spam folder and ensure no-reply@lets-talk.io is not being filtered.
+Notification delays are usually caused by email provider filtering or mobile push notification settings. Check that notifications are enabled for lets-talk in your device settings. For email notifications, check your spam folder and ensure no-reply@lets-talk.ai is not being filtered.
 
 I am seeing error messages when loading the app.
-Note the error message and check the lets-talk status page at status.lets-talk.io for any ongoing incidents. If there are no reported incidents, contact support@lets-talk.io with the error message, your browser version, and your operating system.
+Note the error message and check the lets-talk status page at status.lets-talk.io for any ongoing incidents. If there are no reported incidents, contact support@lets-talk.ai with the error message, your browser version, and your operating system.

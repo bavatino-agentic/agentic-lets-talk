@@ -163,7 +163,7 @@ flowchart LR
 | Dataset cleaning and chunking | `app/core/rag/documents.py` |
 | Versioned prompt loading | `app/core/rag/prompts.py` |
 | Persistent vector index | `app/core/rag/indexer.py` |
-| Retrieval and reranking | `app/core/rag/retriever.py` |
+| Hybrid BM25 + semantic retrieval, RRF, and reranking | `app/core/rag/retriever.py` |
 | Generation, validation, confidence | `app/core/rag/generation.py` |
 | End-to-end orchestration | `app/core/rag/pipeline.py` |
 | Evaluation | `app/core/evaluation/runner.py` |
