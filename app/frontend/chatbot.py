@@ -63,6 +63,20 @@ components.html(
 # Custom CSS
 css_path = Path(__file__).with_name("styles") / "chatbot.css"
 st.markdown(f"<style>{css_path.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
+project_root = Path(__file__).resolve().parents[2]
+suggestions_path = project_root / "data" / "suggestions.json"
+
+
+@st.cache_data
+def load_suggestions(path: str):
+    suggestions = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(suggestions, list) or not all(
+        isinstance(item, dict)
+        and all(isinstance(item.get(key), str) and item[key] for key in ("label", "question", "category"))
+        for item in suggestions
+    ):
+        raise ValueError("Suggestion data must contain label, question, and category strings")
+    return suggestions
 
 
 def render_response_header(latency_ms):
@@ -315,14 +329,12 @@ if not st.session_state.messages and not st.session_state.pending_question:
         '</div>',
         unsafe_allow_html=True,
     )
-    suggestions = [
-        ("Product", "What is Let's Talk, and how can you help me?", "product"),
-        ("Features", "What task management features does Let's Talk include?", "features"),
-        ("Pricing", "What is the difference between the Free, Pro, and Enterprise plans?", "pricing"),
-        ("Troubleshooting", "How can I troubleshoot a login issue?", "troubleshooting"),
-    ]
+    suggestions = load_suggestions(str(suggestions_path))
     st.markdown('<div class="suggestion-list">', unsafe_allow_html=True)
-    for i, (label, question, category) in enumerate(suggestions):
+    for i, suggestion in enumerate(suggestions):
+        label = suggestion["label"]
+        question = suggestion["question"]
+        category = suggestion["category"]
         if st.button(
             f"{label}: {question}",
             use_container_width=True,
@@ -391,7 +403,7 @@ if prompt := st.chat_input("Ask anything..."):
     st.rerun()
 
 st.markdown(
-    '<div class="app-footer">The Agent could make mistakes. Please verify carefully.</div>',
+    '<div class="app-footer" aria-live="off">The Agent could make mistakes. Please verify carefully.</div>',
     unsafe_allow_html=True,
 )
 
@@ -466,12 +478,25 @@ components.html(
             stopWrap.style.margin = '0';
             stopWrap.style.zIndex = '102';
         }
+        function placeFooter() {
+            const footer = doc.querySelector('.app-footer');
+            const bottom = doc.querySelector('[data-testid="stBottom"]');
+            if (footer && bottom && footer.parentElement !== bottom) {
+                bottom.appendChild(footer);
+            }
+            if (footer && bottom) {
+                bottom.style.paddingBottom = '26px';
+                bottom.style.isolation = 'isolate';
+                footer.style.zIndex = '1003';
+            }
+        }
         if (parentWin.__stopBtnCleanup) {
             parentWin.__stopBtnCleanup();
         }
         const mo = new MutationObserver(() => {
             ensureThemeToggle();
             alignStopButton();
+            placeFooter();
         });
         mo.observe(doc.body, { childList: true, subtree: true });
         const ro = new ResizeObserver(alignStopButton);
@@ -485,6 +510,7 @@ components.html(
             parentWin.removeEventListener('scroll', alignStopButton, true);
         };
         ensureThemeToggle();
+        placeFooter();
         alignStopButton();
         parentWin.requestAnimationFrame(alignStopButton);
         positionWelcome();
