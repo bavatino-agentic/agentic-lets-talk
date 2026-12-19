@@ -99,6 +99,7 @@ The template includes Gemini values for a ready example. `LLM_API_KEY` may be om
 
 The embedding and reranking models are downloaded from Hugging Face on the first run. Their repositories are public, so a Hugging Face token is not required.
 If downloads are rate-limited, create a read-only token at <https://huggingface.co/settings/tokens> and add it to `.env` as `HF_TOKEN`.
+The tokenizer also downloads its encoding data on the first index build.
 
 *To use Ollama instead, make sure Ollama is running and configure:*
 

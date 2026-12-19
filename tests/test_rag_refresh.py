@@ -1,10 +1,46 @@
+import tempfile
 import unittest
+from pathlib import Path
 from unittest.mock import Mock, patch
 
+import tiktoken
+
+from src.agent.rag.indexer import load_or_build_index
 from src.agent.rag.pipeline import RAGPipeline
 
 
 class RAGRefreshTests(unittest.TestCase):
+    def test_build_index_chunks_documents_with_tokenizer(self):
+        encoding = tiktoken.Encoding(
+            name="test-bytes",
+            pat_str=r"(?s).",
+            mergeable_ranks={bytes([i]): i for i in range(256)},
+            special_tokens={},
+        )
+        encoder = Mock()
+        encoder.encode.return_value.tolist.return_value = [[0.1, 0.2]]
+        collection = Mock()
+        collection.get.return_value = {"ids": []}
+        database = Mock()
+        database.get_or_create_collection.return_value = collection
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            dataset = root / "dataset"
+            dataset.mkdir()
+            (dataset / "example.txt").write_text("Example document.", encoding="utf-8")
+            with (
+                patch("src.agent.rag.documents.DATASET_DIR", dataset),
+                patch("src.agent.rag.indexer.CHECKSUM_PATH", root / "checksum.txt"),
+                patch("src.agent.rag.indexer.CHUNKS_PATH", root / "chunks.pkl"),
+                patch("src.agent.rag.indexer.chromadb.PersistentClient", return_value=database),
+                patch("tiktoken.get_encoding", return_value=encoding),
+            ):
+                chunks, _, _ = load_or_build_index(encoder)
+
+        self.assertEqual(chunks[0]["text"], "Example document.")
+        collection.add.assert_called_once()
+
     def test_changed_dataset_reloads_index_and_retriever(self):
         pipeline = object.__new__(RAGPipeline)
         pipeline.refresh_lock = __import__("threading").Lock()
