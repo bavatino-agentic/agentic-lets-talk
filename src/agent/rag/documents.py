@@ -7,7 +7,7 @@ from pathlib import Path
 
 from langchain_text_splitters import RecursiveCharacterTextSplitter
 
-from app.core.settings import CHUNK_OVERLAP, CHUNK_SIZE, DATASET_DIR
+from src.agent.settings import CHUNK_OVERLAP, CHUNK_SIZE, DATASET_DIR
 
 
 def dataset_checksum() -> str:

@@ -1,10 +1,10 @@
 """Compatibility facade for the modular RAG implementation."""
 
-from app.core.models.llm import get_llm_client, get_model_name
-from app.core.rag.documents import dataset_checksum, format_context, load_chunks
-from app.core.rag.generation import validate_answer
-from app.core.rag.pipeline import RAGPipeline
-from app.core.settings import (
+from src.agent.models.llm import get_llm_client, get_model_name
+from src.agent.rag.documents import dataset_checksum, format_context, load_chunks
+from src.agent.rag.generation import validate_answer
+from src.agent.rag.pipeline import RAGPipeline
+from src.agent.settings import (
     BASE_DIR,
     CHECKSUM_PATH,
     CHROMA_PATH,

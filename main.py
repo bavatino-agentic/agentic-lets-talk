@@ -1,7 +1,7 @@
 """
-run.py — Single entry point
+main.py — Single entry point
 Starts the FastAPI backend and Streamlit frontend together.
-Usage: python run.py
+Usage: python main.py
 """
 
 import subprocess
@@ -38,7 +38,7 @@ except ModuleNotFoundError as exc:
     )
     sys.exit(1)
 
-from app.core.issue_logging import get_issue_logger
+from src.agent.issue_logging import get_issue_logger
 
 issue_logger = get_issue_logger()
 
@@ -73,7 +73,7 @@ def run_api():
     """Start the FastAPI backend."""
     result = subprocess.run([
         sys.executable, "-m", "uvicorn",
-        "app.backend.conn:app",
+        "src.api.conn:app",
         "--host", "0.0.0.0",
         "--port", str(API_PORT),
         "--log-level", "warning",  # quiet — only show warnings+
@@ -86,7 +86,7 @@ def run_streamlit():
     """Start the Streamlit frontend."""
     result = subprocess.run([
         sys.executable, "-m", "streamlit", "run",
-        "app/index.py",
+        str(Path(__file__).resolve().parent / "src" / "frontend" / "index.py"),
         "--server.port", str(STREAMLIT_PORT),
         "--server.headless", "true",
         "--browser.gatherUsageStats", "false",

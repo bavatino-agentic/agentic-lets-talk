@@ -4,7 +4,7 @@ import re
 
 from rank_bm25 import BM25Okapi
 
-from app.core.settings import (
+from src.agent.settings import (
     HYBRID_CANDIDATE_K,
     MIN_RERANK_SCORE,
     RRF_K,

@@ -1,3 +1,4 @@
+import json
 import logging
 import tempfile
 import unittest
@@ -10,8 +11,8 @@ from fastapi.testclient import TestClient
 from openai import NotFoundError
 from streamlit.testing.v1 import AppTest
 
-from app.backend import chat_history
-from app.core import issue_logging
+from src.api import chat_history
+from src.agent import issue_logging
 
 
 class IssueLoggingTests(unittest.TestCase):
@@ -29,7 +30,7 @@ class IssueLoggingTests(unittest.TestCase):
         for handler in cls.logger.handlers[:]:
             cls.logger.removeHandler(handler)
             handler.close()
-        from app import api
+        from src.api import conn as api
         cls.api = api
 
     @classmethod
@@ -58,12 +59,29 @@ class IssueLoggingTests(unittest.TestCase):
         self.assertNotIn("private question", log)
         self.assertNotIn("sensitive provider detail", log)
 
+    def test_api_writes_query_log_to_configured_path(self):
+        log_path = Path(self.temp_dir.name) / "query_log.jsonl"
+        engine = unittest.mock.Mock()
+        engine.model = "test-model"
+        engine.query.return_value = {
+            "answer": "Test answer", "sources": [], "ok": True, "confidence": 0.9,
+        }
+        with patch.object(self.api, "get_engine", return_value=engine), \
+             patch.object(self.api, "LOG_FILE", log_path), \
+             patch.object(self.api, "queue_for_review"):
+            with TestClient(self.api.app) as client:
+                result = client.post("/query", json={"question": "Test question"})
+        self.assertEqual(result.status_code, 200)
+        self.assertEqual(json.loads(log_path.read_text(encoding="utf-8"))["question"], "Test question")
+
     def test_chatbot_logs_http_failure_without_response_details(self):
         response = requests.Response()
         response.status_code = 503
         response.url = "http://localhost:8000/query"
         response._content = b'{"detail":"sensitive provider detail"}'
-        app = AppTest.from_file(str(Path(__file__).resolve().parents[1] / "app" / "index.py")).run()
+        app = AppTest.from_file(
+            str(Path(__file__).resolve().parents[1] / "src" / "frontend" / "index.py")
+        ).run()
         with patch("requests.post", return_value=response):
             app.chat_input[0].set_value("private question").run()
         self.assertFalse(app.exception)
