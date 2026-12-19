@@ -1,6 +1,6 @@
 """Answer generation, citation validation, and confidence scoring."""
 
-from app.core.settings import MAX_TOKENS, RETRY_MAX_TOKENS, TEMPERATURE
+from src.agent.settings import MAX_TOKENS, RETRY_MAX_TOKENS, TEMPERATURE
 
 
 def validate_answer(answer: str, sources: list[str]) -> bool:

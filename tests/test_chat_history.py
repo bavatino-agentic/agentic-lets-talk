@@ -8,7 +8,7 @@ from unittest.mock import Mock, patch
 import requests
 from streamlit.testing.v1 import AppTest
 
-from app.backend import chat_history
+from src.api import chat_history
 
 
 class ChatHistoryTests(unittest.TestCase):
@@ -18,12 +18,12 @@ class ChatHistoryTests(unittest.TestCase):
             chat_history, "DATABASE_PATH", Path(self.temp_dir.name) / "history.sqlite3"
         )
         self.path_patch.start()
-        self.logger_patch = patch("app.core.issue_logging.get_issue_logger", return_value=Mock())
+        self.logger_patch = patch("src.agent.issue_logging.get_issue_logger", return_value=Mock())
         self.logger_patch.start()
         self.addCleanup(self.temp_dir.cleanup)
         self.addCleanup(self.path_patch.stop)
         self.addCleanup(self.logger_patch.stop)
-        self.app_path = str(Path(__file__).resolve().parents[1] / "app" / "index.py")
+        self.app_path = str(Path(__file__).resolve().parents[1] / "src" / "frontend" / "index.py")
 
     def test_create_search_reopen_and_persist_conversations(self):
         response = requests.Response()

@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from app.core.rag.pipeline import RAGPipeline
+from src.agent.rag.pipeline import RAGPipeline
 
 
 class RAGRefreshTests(unittest.TestCase):
@@ -20,10 +20,10 @@ class RAGRefreshTests(unittest.TestCase):
         pipeline.retriever = Mock()
 
         with (
-            patch("app.core.rag.pipeline.load_prompts", return_value=("new", "new")),
-            patch("app.core.rag.pipeline.dataset_checksum", return_value="new"),
+            patch("src.agent.rag.pipeline.load_prompts", return_value=("new", "new")),
+            patch("src.agent.rag.pipeline.dataset_checksum", return_value="new"),
             patch(
-                "app.core.rag.pipeline.load_or_build_index",
+                "src.agent.rag.pipeline.load_or_build_index",
                 return_value=(
                     [{
                         "text": "new",

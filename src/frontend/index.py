@@ -1,7 +1,7 @@
 """
 index.py — Streamlit Chatbot Frontend
 Full chat UI with message history, source display, and confidence indicator.
-Run with: streamlit run app/index.py
+Run with: streamlit run src/frontend/index.py
 """
 
 import base64
@@ -18,13 +18,13 @@ from pathlib import Path
 import streamlit as st
 import streamlit.components.v1 as components
 import requests
-from app.backend import chat_history
-from app.core.issue_logging import get_issue_logger
+from src.api import chat_history
+from src.agent.issue_logging import get_issue_logger
 
 API_URL = "http://localhost:8000"
 issue_logger = get_issue_logger()
-frontend_dir = Path(__file__).resolve().parent / "frontend"
-project_root = Path(__file__).resolve().parents[1]
+frontend_dir = Path(__file__).resolve().parent
+project_root = Path(__file__).resolve().parents[2]
 
 
 @st.cache_resource
@@ -262,7 +262,7 @@ def _request_worker(request_id, question, category):
         if not request["cancelled"].is_set():
             request["data"] = response.json()
     except requests.exceptions.ConnectionError:
-        request["error"] = "Cannot reach the API. Make sure `python run.py` is running."
+        request["error"] = "Cannot reach the API. Make sure `python main.py` is running."
     except requests.exceptions.HTTPError as exc:
         issue_logger.error("Chatbot API request returned HTTP %s", exc.response.status_code)
         try:

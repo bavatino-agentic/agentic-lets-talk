@@ -3,7 +3,7 @@
 import json
 import re
 
-from app.core.settings import EDGE_CASES_FILE
+from src.agent.settings import EDGE_CASES_FILE
 
 
 _cache = None

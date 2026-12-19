@@ -5,30 +5,30 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import Mock
 
-from app.core.evaluation.runner import evaluate_correctness, evaluate_retrieval
-from app.core.gateway import AIGateway
-from app.core.gateway.policy_learning import (
+from src.agent.evaluation.runner import evaluate_correctness, evaluate_retrieval
+from src.agent.gateway import AIGateway
+from src.agent.gateway.policy_learning import (
     apply_approved_policy_cases,
     queue_policy_proposal,
 )
-from app.core.feedback.review import (
+from src.agent.feedback.review import (
     export_approved_corrections,
     feedback_to_golden,
     queue_for_review,
     save_feedback,
 )
-from app.core.observability.queries import log_query
-from app.core.rag.generation import confidence_for, generate_answer, validate_answer
-from app.core.rag.edge_cases import short_circuit_question
-from app.core.rag.edge_learning import (
+from src.agent.observability.queries import log_query
+from src.agent.rag.generation import confidence_for, generate_answer, validate_answer
+from src.agent.rag.edge_cases import short_circuit_question
+from src.agent.rag.edge_learning import (
     apply_approved_edge_cases,
     judge_edge_case,
     propose_edge_case,
     queue_edge_case_proposal,
 )
-from app.core.rag.input_moderation import moderate_input
-from app.core.rag.retriever import Retriever
-from app.core.rag.retriever import reciprocal_rank_fusion
+from src.agent.rag.input_moderation import moderate_input
+from src.agent.rag.retriever import Retriever
+from src.agent.rag.retriever import reciprocal_rank_fusion
 
 
 class GenerationTests(unittest.TestCase):

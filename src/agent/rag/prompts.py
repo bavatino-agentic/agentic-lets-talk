@@ -1,6 +1,6 @@
 """Versioned prompt loading."""
 
-from app.core.settings import PROMPTS_DIR, PROMPT_VERSION
+from src.agent.settings import PROMPTS_DIR, PROMPT_VERSION
 
 
 def load_prompts(version: str = PROMPT_VERSION) -> tuple[str, str]:

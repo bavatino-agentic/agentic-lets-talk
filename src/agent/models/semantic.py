@@ -2,7 +2,7 @@
 
 from sentence_transformers import CrossEncoder, SentenceTransformer
 
-from app.core.settings import EMBED_MODEL, RERANKER_MODEL
+from src.agent.settings import EMBED_MODEL, RERANKER_MODEL
 
 
 def create_encoder() -> SentenceTransformer:

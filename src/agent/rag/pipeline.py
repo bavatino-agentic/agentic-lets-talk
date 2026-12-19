@@ -2,22 +2,22 @@
 
 import threading
 
-from app.core.models.llm import get_llm_client, get_model_name
-from app.core.models.semantic import create_encoder, create_reranker
-from app.core.feedback.review import export_approved_corrections
-from app.core.gateway import AIGateway, guard_input
-from app.core.gateway.policy_learning import (
+from src.agent.models.llm import get_llm_client, get_model_name
+from src.agent.models.semantic import create_encoder, create_reranker
+from src.agent.feedback.review import export_approved_corrections
+from src.agent.gateway import AIGateway, guard_input
+from src.agent.gateway.policy_learning import (
     apply_approved_policy_cases,
     propose_policy_case,
 )
-from app.core.rag.documents import dataset_checksum, format_context
-from app.core.rag.edge_cases import short_circuit_question
-from app.core.rag.edge_learning import apply_approved_edge_cases, propose_edge_case
-from app.core.rag.generation import confidence_for, generate_answer, validate_answer
-from app.core.rag.indexer import INDEX_FORMAT, load_or_build_index
-from app.core.rag.prompts import load_prompts
-from app.core.rag.retriever import Retriever
-from app.core.settings import (
+from src.agent.rag.documents import dataset_checksum, format_context
+from src.agent.rag.edge_cases import short_circuit_question
+from src.agent.rag.edge_learning import apply_approved_edge_cases, propose_edge_case
+from src.agent.rag.generation import confidence_for, generate_answer, validate_answer
+from src.agent.rag.indexer import INDEX_FORMAT, load_or_build_index
+from src.agent.rag.prompts import load_prompts
+from src.agent.rag.retriever import Retriever
+from src.agent.settings import (
     COLLECTION_NAME,
     EDGE_CASE_PROPOSALS_FILE,
     EDGE_CASES_FILE,
@@ -128,7 +128,7 @@ class RAGPipeline:
                     EDGE_CASE_PROPOSALS_FILE,
                 )
         except Exception as exc:
-            from app.core.issue_logging import get_issue_logger
+            from src.agent.issue_logging import get_issue_logger
 
             get_issue_logger().error(
                 "Background input learning failed: %s",

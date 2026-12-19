@@ -3,7 +3,7 @@
 import json
 import re
 
-from app.core.settings import POLICIES_FILE
+from src.agent.settings import POLICIES_FILE
 
 
 POLICY_CATEGORIES = ("sensitive", "policy_restricted", "abusive")

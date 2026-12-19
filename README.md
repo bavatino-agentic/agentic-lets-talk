@@ -12,22 +12,6 @@ personal routines, it dynamically retrieves context from documents, emails, cale
 
 ```text
 lets-talk/
-├── app/
-│   ├── index.py                        <- Streamlit chat UI
-│   ├── frontend/
-│   │   ├── styles/                     <- Chat UI styling
-│   │   └── assets/                     <- Logo and favicon assets
-│   ├── backend/
-│   │   ├── conn.py                     <- FastAPI backend connection
-│   │   └── chat_history.py             <- Persistent chat storage
-│   └── core/
-│       ├── models/                     <- LLM and local model clients
-│       ├── rag/                        <- Documents, index, retrieval, generation
-│       ├── evaluation/                 <- Executable RAG evaluation
-│       ├── observability/              <- Structured query logging
-│       ├── feedback/                   <- Human review workflows
-│       ├── rag_engine.py               <- Backward-compatible engine facade
-│       └── issue_logging.py            <- Shared runtime logging
 ├── data/
 │   ├── suggestions.json                <- Welcome-screen suggestions
 │   ├── dataset/
@@ -40,9 +24,23 @@ lets-talk/
 │   │       └── user_template.txt
 │   └── index_store/                    <- auto-created, stores the built index
 ├── notebooks/                          <- optional exploration and learning notebooks
-├── run.py                              <- START HERE — runs everything
-├── requirements.txt
-└── .env.example
+├── src/
+│   ├── agent/
+│   │   ├── models/                     <- LLM and local model clients
+│   │   ├── gateway/                    <- Provider and policy gateway
+│   │   ├── rag/                        <- Documents, retrieval, generation, prompts
+│   │   ├── evaluation/                 <- Executable RAG evaluation
+│   │   ├── observability/              <- Structured query logging
+│   │   ├── feedback/                   <- Human review workflows
+│   │   ├── settings.py                 <- Configuration and data paths
+│   │   ├── rag_engine.py               <- Engine facade
+│   │   └── issue_logging.py            <- Shared runtime logging
+│   ├── api/                            <- FastAPI backend and chat storage
+│   └── frontend/                       <- Streamlit UI, styles, and assets
+├── tests/
+├── .env.example
+├── main.py                             <- START HERE — runs everything
+└── requirements.txt
 ```
 
 ---
@@ -121,7 +119,7 @@ ollama pull qwen2.5:1.5b
 ### Step 5 — Launch the app
 
 ```bash
-python run.py        #re-run: .\.venv\Scripts\python.exe -m uvicorn app.api:app --port 8000 
+python main.py       # Runs everything together
 ```
 
 That is it. This single command:
@@ -140,7 +138,14 @@ To stop: press Ctrl+C in the terminal.
 
 ## RAG Development and Evaluation Workflow
 
-Production RAG behavior is implemented as Python modules under `app/core/`. 
+Production RAG behavior is implemented under `src/agent/`.
+Imports formerly under `app.core` and `app.backend` now use `src.agent` and
+`src.api`, respectively. The API entry point is `src.api.conn:app`, and the
+Streamlit entry point is `src/frontend/index.py`.
+If upgrading an existing checkout, move `app/query_log.jsonl` to
+`data/query_log.jsonl` before removing the old `app` directory. Back up or
+merge the files first if the destination already exists.
+Query logs contain questions and answer excerpts and are excluded from Git.
 The notebooks remain optional exploration and learning references; running them is no longer required to build, start, evaluate, or operate the application.
 This is a retrieval-and-validation workflow, not base-model training or fine-tuning.
 
@@ -158,23 +163,23 @@ flowchart LR
 
 | Responsibility | Python module |
 |----------------|---------------|
-| Provider and local model clients | `app/core/models/` |
-| AI policy and provider gateway | `app/core/gateway/` |
-| Dataset cleaning and chunking | `app/core/rag/documents.py` |
-| Versioned prompt loading | `app/core/rag/prompts.py` |
-| Persistent vector index | `app/core/rag/indexer.py` |
-| Hybrid BM25 + semantic retrieval, RRF, and reranking | `app/core/rag/retriever.py` |
-| Generation, validation, confidence | `app/core/rag/generation.py` |
-| End-to-end orchestration | `app/core/rag/pipeline.py` |
-| Evaluation | `app/core/evaluation/runner.py` |
-| Query observability | `app/core/observability/queries.py` |
-| Human review and feedback | `app/core/feedback/review.py` |
+| Provider and local model clients | `src/agent/models/` |
+| AI policy and provider gateway | `src/agent/gateway/` |
+| Dataset cleaning and chunking | `src/agent/rag/documents.py` |
+| Versioned prompt loading | `src/agent/rag/prompts.py` |
+| Persistent vector index | `src/agent/rag/indexer.py` |
+| Hybrid BM25 + semantic retrieval, RRF, and reranking | `src/agent/rag/retriever.py` |
+| Generation, validation, confidence | `src/agent/rag/generation.py` |
+| End-to-end orchestration | `src/agent/rag/pipeline.py` |
+| Evaluation | `src/agent/evaluation/runner.py` |
+| Query observability | `src/agent/observability/queries.py` |
+| Human review and feedback | `src/agent/feedback/review.py` |
 
 Conversational edge cases are configured in `data/edge_cases.json`. Each category supports exact `phrases`, regular-expression `patterns`, and a single `answer`. 
 The file is reloaded automatically when it changes, so greetings, farewells, gratitude, motivation, disappointment, noise, and off-topic responses can be updated without changing Python code.
 
-AI policy enforcement is configured separately in `data/policies.json` and executed by `app/core/gateway/input_guard.py`.
-Provider access for RAG generation and background learning is centralized in `app/core/gateway/client.py`. 
+AI policy enforcement is configured separately in `data/policies.json` and executed by `src/agent/gateway/input_guard.py`.
+Provider access for RAG generation and background learning is centralized in `src/agent/gateway/client.py`.
 Unmatched user input is evaluated asynchronously for possible new policy patterns. Proposals are stored in `data/policy_proposals.jsonl` without the raw question, independently judged, and applied only when confidence is at least `0.95`.
 
 When a question has no relevant documentation, the LLM also classifies it in a background thread. Candidate conversational edge cases are deduplicated into `data/edge_case_proposals.jsonl`.
@@ -183,7 +188,7 @@ Proposals judged valid with confidence of at least `0.90` are marked `approved: 
 Judge reason and confidence remain in the queue for audit. Rejected proposals retain `approved: false`.
 
 Low-confidence, non-noise questions are automatically deduplicated into `data/review_queue.jsonl`.
-A maintainer can record trusted human review decisions with `save_feedback()` in `app/core/feedback/review.py`.
+A maintainer can record trusted human review decisions with `save_feedback()` in `src/agent/feedback/review.py`.
 Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/product/reviewed_answers.txt`.
 The next query detects the change and refreshes the vector index, so approved corrections become retrievable without restarting the application.
 
@@ -194,22 +199,22 @@ The next query detects the change and refreshes the vector index, so approved co
 2. Build or refresh the persistent index:
 
 ```powershell
-.\.venv\Scripts\python.exe -m app.core.rag.indexer
+.\.venv\Scripts\python.exe -m src.agent.rag.indexer
 ```
 
 3. Run the retrieval and answer evaluation workflow:
 
 ```powershell
-.\.venv\Scripts\python.exe -m app.core.evaluation.runner
+.\.venv\Scripts\python.exe -m src.agent.evaluation.runner
 ```
 
 4. Start the production API and UI:
 
 ```powershell
-.\.venv\Scripts\python.exe run.py
+.\.venv\Scripts\python.exe main.py
 ```
 
-The index automatically rebuilds when files under `data/dataset/` change. Add failing production questions to `DEFAULT_GOLDEN_SET` in `app/core/evaluation/runner.py` or load review-derived cases with `feedback_to_golden()` from `app/core/feedback/review.py`.
+The index automatically rebuilds when files under `data/dataset/` change. Add failing production questions to `DEFAULT_GOLDEN_SET` in `src/agent/evaluation/runner.py` or load review-derived cases with `feedback_to_golden()` from `src/agent/feedback/review.py`.
 
 ---
 
@@ -255,10 +260,10 @@ Variable | Purpose
 | What to change | Where |
 |----------------|-------|
 | Your documents | Replace the data/dataset/ folder with your own .txt files |
-| Chunk size | CHUNK_SIZE in app/core/rag_engine.py (300 for short support documents, 600 for longer docs) |
-| Product name | product_name= in app/core/rag_engine.py query() method |
+| Chunk size | CHUNK_SIZE in src/agent/settings.py (300 for short support documents, 600 for longer docs) |
+| Product name | product_name= in src/agent/rag/pipeline.py query() method |
 | Persona + rules | Edit data/prompts/v1/system.txt |
-| Collection name | "lets-talk" in app/core/rag_engine.py |
+| Collection name | COLLECTION_NAME in src/agent/settings.py |
 
 After changing documents: delete the data/index_store/chroma_db folder.
 The index will be rebuilt automatically on next launch.
@@ -276,7 +281,7 @@ Problem                         | Fix
 ModuleNotFoundError             | Run pip install -r requirements.txt
 No API key found error          | Check .env exists and key has no extra spaces
 Browser does not open           | Go to <http://localhost:8501> manually
-Port already in use             | Restart machine, or change ports in run.py
+Port already in use             | Restart machine, or change ports in main.py
 503 model or endpoint not found | For Gemini, set `LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/` and verify `LLM_MODEL`; restart the app after editing `.env`.
 Index builds every time         | Do not delete data/index_store/ between runs
 Slow first startup              | Normal — embedding ~30 docs takes ~30 seconds once

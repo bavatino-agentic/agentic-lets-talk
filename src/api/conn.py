@@ -2,7 +2,7 @@
 """
 conn.py — FastAPI backend connection
 Serves the RAG pipeline over HTTP.
-Run with: python run.py  (or directly: uvicorn app.backend.conn:app --port 8000)
+Run with: python main.py  (or directly: uvicorn src.api.conn:app --port 8000)
 """
 
 import time
@@ -10,15 +10,15 @@ from pathlib import Path
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
-from app.core.issue_logging import get_issue_logger
-from app.core.feedback.review import queue_for_review
-from app.core.observability.queries import log_query
-from app.core.rag_engine import get_engine
-from app.core.settings import REVIEW_FILE
+from src.agent.issue_logging import get_issue_logger
+from src.agent.feedback.review import queue_for_review
+from src.agent.observability.queries import log_query
+from src.agent.rag_engine import get_engine
+from src.agent.settings import REVIEW_FILE
 from openai import APIConnectionError, APIStatusError
 from typing import Optional
 
-LOG_FILE = Path(__file__).parent.parent / "query_log.jsonl"
+LOG_FILE = Path(__file__).resolve().parents[2] / "data" / "query_log.jsonl"
 issue_logger = get_issue_logger()
 
 app = FastAPI(

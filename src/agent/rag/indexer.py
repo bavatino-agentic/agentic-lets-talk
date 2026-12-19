@@ -4,8 +4,8 @@ import pickle
 
 import chromadb
 
-from app.core.rag.documents import dataset_checksum, load_chunks
-from app.core.settings import (
+from src.agent.rag.documents import dataset_checksum, load_chunks
+from src.agent.settings import (
     CHECKSUM_PATH,
     CHROMA_PATH,
     CHUNKS_PATH,
@@ -53,7 +53,7 @@ def load_or_build_index(encoder):
 
 
 if __name__ == "__main__":
-    from app.core.models.semantic import create_encoder
+    from src.agent.models.semantic import create_encoder
 
     chunks, _, _ = load_or_build_index(create_encoder())
     print(f"Index ready with {len(chunks)} chunks.")

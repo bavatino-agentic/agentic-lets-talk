@@ -53,7 +53,7 @@ def evaluate_correctness(engine, golden_set: list[dict]) -> dict:
 
 
 if __name__ == "__main__":
-    from app.core.rag_engine import get_engine
+    from src.agent.rag_engine import get_engine
 
     engine = get_engine()
     print(evaluate_retrieval(engine, DEFAULT_GOLDEN_SET))
