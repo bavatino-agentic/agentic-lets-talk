@@ -66,7 +66,7 @@ API_URL        = f"http://localhost:{API_PORT}"
 FRONTEND_URL   = f"http://localhost:{STREAMLIT_PORT}"
 
 print("\n" +"=" * 55)
-print("  Let's Talk - Intelligent Professional Assistant")
+print("  Let's Talk - Agentic Communication Platform")
 print("=" * 55 + "\n")
 
 def run_api():

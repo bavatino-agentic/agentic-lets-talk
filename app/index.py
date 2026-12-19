@@ -4,6 +4,7 @@ Full chat UI with message history, source display, and confidence indicator.
 Run with: streamlit run app/index.py
 """
 
+import base64
 import sqlite3
 import threading
 import time
@@ -30,6 +31,13 @@ project_root = Path(__file__).resolve().parents[1]
 def request_store():
     return {}
 
+
+@st.cache_data
+def load_png_data_uri(path: str) -> str:
+    image = Path(path).read_bytes()
+    return f"data:image/png;base64,{base64.b64encode(image).decode('ascii')}"
+
+
 # ── Page config ───────────────────────────────────────────────────────────────
 st.set_page_config(
     page_title="Bavatino - Let's Talk",
@@ -38,25 +46,35 @@ st.set_page_config(
     initial_sidebar_state="auto",
 )
 
+favicon_path = frontend_dir / "assets" / "favicon_io" / "favicon-32x32.png"
+favicon_data_uri = load_png_data_uri(str(favicon_path))
+
 # Apply the saved theme before custom CSS and application content are rendered.
 components.html(
-    """
+    f"""
     <script>
-    (function() {
+    (function() {{
         const parentWin = window.parent;
         const theme = parentWin.localStorage.getItem('bavatino-theme') === 'dark'
             ? 'dark'
             : 'light';
         parentWin.document.documentElement.dataset.theme = theme;
         if (parentWin.document.body) parentWin.document.body.dataset.theme = theme;
+        const favicon = parentWin.document.getElementById('bavatino-favicon')
+            || parentWin.document.createElement('link');
+        favicon.id = 'bavatino-favicon';
+        favicon.rel = 'icon';
+        favicon.type = 'image/png';
+        favicon.href = '{favicon_data_uri}';
+        parentWin.document.head.appendChild(favicon);
         const savedChatId = parentWin.localStorage.getItem('bavatino-active-chat');
         const url = new URL(parentWin.location.href);
-        if (savedChatId && !url.searchParams.has('chat_id')) {
+        if (savedChatId && !url.searchParams.has('chat_id')) {{
             url.searchParams.set('chat_id', savedChatId);
             parentWin.location.replace(url);
-        }
+        }}
         parentWin.__bavatinoReady?.();
-    })();
+    }})();
     </script>
     """,
     height=0,
@@ -166,12 +184,12 @@ def stop_request():
 
 # ── Sidebar ───────────────────────────────────────────────────────────────────
 with st.sidebar:
-    st.markdown('<div class="brand-logo-wrap">', unsafe_allow_html=True)
-    st.image(
-        frontend_dir / "assets" / "bavatino-logo-white.png",
-        width=260,
+    logo_path = frontend_dir / "assets" / "bavatino-logo-white.png"
+    logo_data_uri = load_png_data_uri(str(logo_path))
+    st.markdown(
+        f'<div class="brand-logo-wrap"><img src="{logo_data_uri}" alt="Bavatino"></div>',
+        unsafe_allow_html=True,
     )
-    st.markdown('</div>', unsafe_allow_html=True)
     search = st.text_input("Find a conversation", placeholder="Find a conversation", label_visibility="collapsed")
     chats = history_call(chat_history.list_chats)
     st.markdown(
