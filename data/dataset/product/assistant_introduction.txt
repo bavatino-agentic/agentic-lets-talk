@@ -66,7 +66,7 @@ Cross-Source Synthesis: Harmonizes structured data (calendars, budgets, spreadsh
 
 Actionable Grounding: Feeds verified facts directly into planning and execution agents, minimizing hallucinations while respecting privacy and context boundaries.
 
-5. A Day in Your Life with Bavatino
+5. A Day in Your Life with Bavatino (Assumption)
 Time            Context	        User Need	            Bavatino Action
 07:30 AM	Personal	Morning Briefing	    Summarizes the day's schedule (work meetings + personal errands), weather, urgent messages, and top 3 priorities.
 10:00 AM	Work	        Planning	            User asks: "Draft a rollout plan for the new module." Bavatino builds a phased plan grounded in past project records.
