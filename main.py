@@ -131,7 +131,7 @@ ui_thread = threading.Thread(target=run_streamlit, daemon=True)
 ui_thread.start()
 
 # ── Wait a moment then open browser ──────────────────────────────────────────
-time.sleep(4)
+time.sleep(1)
 print("\n"+ "=" * 55)
 print(f"  Chatbot:  {FRONTEND_URL}")
 print(f"  API docs: {API_URL}/docs")
