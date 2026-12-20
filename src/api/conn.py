@@ -23,7 +23,7 @@ issue_logger = get_issue_logger()
 
 app = FastAPI(
     title       = "Let's Talk AI Assistant",
-    description = "Support chatbot APIs for Let's Talk documentation.",
+    description = "Support connection APIs for Let's Talk documentation.",
     version     = "1.0.0",
 )
 

@@ -198,7 +198,7 @@ with st.sidebar:
     )
     matching_chats = [chat for chat in chats if search.casefold() in chat["title"].casefold()]
     if not matching_chats:
-        st.caption("No matching chats." if search else "No chats yet.")
+        st.caption("No matching conversations." if search else "No conversations yet.")
     with st.container(key="chat_history_container"):
         for chat in matching_chats:
             updated = datetime.fromisoformat(chat["updated_at"]).astimezone().strftime("%b %d, %Y · %H:%M:%S")
@@ -226,7 +226,7 @@ with st.sidebar:
             st.session_state.chat_error = None
             st.rerun()
         st.markdown(
-            '<div class="sidebar-copyright">Copyright © 2026 All Right Reserved</div>',
+            '<div class="sidebar-copyright">Copyright © 2026 - All Right Reserved.</div>',
             unsafe_allow_html=True,
         )
 
@@ -264,14 +264,14 @@ def _request_worker(request_id, question, category):
     except requests.exceptions.ConnectionError:
         request["error"] = "Cannot reach the API. Make sure `python main.py` is running."
     except requests.exceptions.HTTPError as exc:
-        issue_logger.error("Chatbot API request returned HTTP %s", exc.response.status_code)
+        issue_logger.error("Connection API request returned HTTP %s", exc.response.status_code)
         try:
             detail = exc.response.json().get("detail")
         except (ValueError, AttributeError):
             detail = None
         request["error"] = f"Error: {detail or exc}"
     except Exception as exc:
-        issue_logger.error("Chatbot request failed: %s", type(exc).__name__)
+        issue_logger.error("Connection API request failed: %s", type(exc).__name__)
         request["error"] = f"Error: {exc}"
     finally:
         request["complete"].set()
