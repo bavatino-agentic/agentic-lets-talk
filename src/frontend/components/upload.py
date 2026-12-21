@@ -140,12 +140,16 @@ def _render_review_queue() -> None:
         st.error("Unable to submit the review.")
     else:
         if response.ok:
-            st.success(
-                "Record approved and indexed." if approve else "Record rejected."
-            )
+            result = response.json()
+            st.session_state.upload_review_notice = {
+                "type": "warning" if result.get("warning") else "success",
+                "message": result.get("warning")
+                or ("Record approved and indexed." if approve else "Record rejected."),
+            }
             st.session_state.pending_dataset_imports = [
                 item for item in pending_imports if item["id"] != selected["id"]
             ]
+            st.session_state.chat_upload_results = []
             st.rerun()
         else:
             show_api_error(response, "Unable to review this record.")
@@ -174,6 +178,12 @@ def render_upload_popup() -> None:
             "</div>",
             unsafe_allow_html=True,
         )
+        notice = st.session_state.pop("upload_review_notice", None)
+        if notice:
+            if notice["type"] == "warning":
+                st.warning(notice["message"])
+            else:
+                st.success(notice["message"])
         if "pending_dataset_imports" not in st.session_state:
             _load_pending_imports()
         for staged in st.session_state.get("chat_upload_results", []):

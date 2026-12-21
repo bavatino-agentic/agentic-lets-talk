@@ -15,9 +15,13 @@ lets-talk/
 ├── data/
 │   ├── suggestions.json                <- Welcome-screen suggestions
 │   ├── dataset/
-│   │   ├── pricing/
-│   │   ├── features/
-│   │   └── troubleshooting/
+│   │   ├── system/                     <- Built-in knowledge
+│   │   │   ├── pricing/
+│   │   │   ├── features/
+│   │   │   ├── product/
+│   │   │   └── troubleshooting/
+│   │   └── upload/                     <- Approved manual uploads
+│   │       └── <category>/<original-name>.txt
 │   ├── prompts/
 │   │   └── v1/
 │   │       ├── system.txt
@@ -132,7 +136,7 @@ python main.py                  # Runs everything together
 
 **Just re-run UI Layer** 
 ```bash
-streamlit run yourscript.py     # Restart Frontend
+streamlit run src/frontend/index.py     # Restart Frontend
 ```
 
 That is it. This single command:
@@ -166,17 +170,25 @@ To stop: press Ctrl+C in the terminal.
 
 ### Manual OCR dataset uploads
 
-The Streamlit sidebar's **Knowledge uploads** panel supports PNG, JPEG, PDF,
-TXT, CSV, and Markdown files. The configured Gemini-compatible vision model:
+The Streamlit **Knowledge Uploads** panel, available from the chat composer,
+supports PNG, JPEG, PDF, TXT, CSV, and Markdown files. The configured
+Gemini-compatible vision model:
 
 1. OCRs the upload and extracts a fixed document schema.
 2. Matches the stable `record_key` against previously approved records.
 3. Produces field-level differences and stages the import in SQLite.
 4. Requires an HR reviewer to approve or reject the staged extraction.
-5. Writes approved content as section-aware chunks into `data/dataset/` and
-   refreshes ChromaDB, BGE embeddings, BM25, and reranking.
+5. Writes approved content as section-aware text into
+   `data/dataset/upload/<category>/<original-name>.txt` and refreshes ChromaDB,
+   BGE embeddings, BM25, and reranking. The original uploaded extension is
+   replaced with `.txt`; the filename stem and category are preserved.
 6. Persists approval events in `data/upload_audit.jsonl` and
    `data/manual_uploads.sqlite3`.
+
+Built-in knowledge belongs under `data/dataset/system/<category>/`. Approved
+manual uploads belong under `data/dataset/upload/<category>/`. Existing approved
+records using legacy locations are reconciled to this structure when the
+application starts.
 
 Aggregate operational questions such as "How many pending dataset uploads are
 there?" use an allowlisted SQL tool. The model cannot submit arbitrary SQL.
@@ -226,7 +238,7 @@ Judge reason and confidence remain in the queue for audit. Rejected proposals re
 
 \- Low-confidence, non-noise questions are automatically deduplicated into `data/review_queue.jsonl`.
 \- A maintainer can record trusted human review decisions with `save_feedback()` in `src/agent/feedback/review.py`.
-\- Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/product/reviewed_answers.txt`.
+\- Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/system/product/reviewed_answers.txt`.
 \- The next query detects the change and refreshes the vector index, so approved corrections become retrievable without restarting the application.
 
 ### Execution Instructions
@@ -294,7 +306,8 @@ The application accepts any OpenAI-compatible API through these variables:
 
 | What to change | Where |
 | -------------- | ------- |
-| Your documents | Replace the data/dataset/ folder with your own .txt files |
+| System documents | Add `.txt` files under `data/dataset/system/<category>/` |
+| Uploaded documents | Use the Knowledge Uploads flow; approved files are stored under `data/dataset/upload/<category>/` |
 | Chunk size | CHUNK_SIZE in src/agent/settings.py (300 for short support documents, 600 for longer docs) |
 | Product name | product_name= in src/agent/rag/pipeline.py query() method |
 | Persona + rules | Edit data/prompts/v1/system.txt |

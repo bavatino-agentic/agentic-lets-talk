@@ -242,13 +242,10 @@ def review_dataset_import(import_id: str, request: ImportReviewRequest):
             get_engine().refresh_knowledge()
         except Exception as exc:
             issue_logger.error("Approved dataset index refresh failed: %s", type(exc).__name__)
-            raise HTTPException(
-                status_code=500,
-                detail=(
-                    "The import was approved, but the knowledge index could not be "
-                    "refreshed. Retry the health endpoint before asking questions."
-                ),
-            ) from exc
+            result["warning"] = (
+                "The import was approved, but the knowledge index could not be "
+                "refreshed. It will refresh before the next question."
+            )
     return result
 
 

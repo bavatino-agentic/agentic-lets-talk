@@ -74,6 +74,7 @@ class ManualUploadStore:
                 );
                 """
             )
+            self._migrate_approved_filenames(connection)
 
     def create_import(
         self,
@@ -167,19 +168,44 @@ class ManualUploadStore:
             if not row:
                 raise KeyError(import_id)
             if row["status"] != "pending":
+                matching_decision = (
+                    decision == "approve" and row["status"] == "approved"
+                ) or (decision == "reject" and row["status"] == "rejected")
+                if matching_decision:
+                    return self._serialize_import(row)
                 raise ValueError(f"Import is already {row['status']}")
 
             reviewed_at = _utc_now()
             output_path = None
             if decision == "approve":
                 document = json.loads(row["extracted_json"])
-                output_path = self._write_dataset_document(document)
                 previous = connection.execute(
                     "SELECT output_path FROM approved_dataset_records WHERE record_key = ?",
                     (row["record_key"],),
                 ).fetchone()
-                if previous and Path(previous["output_path"]) != output_path:
-                    old_path = self._inside_dataset(Path(previous["output_path"]))
+                output_path = self._dataset_output_path(document, row["filename"])
+                previous_path = (
+                    self._inside_dataset(Path(previous["output_path"]))
+                    if previous
+                    else None
+                )
+                conflicting_record = connection.execute(
+                    """
+                    SELECT record_key FROM approved_dataset_records
+                    WHERE output_path = ? AND record_key != ?
+                    """,
+                    (str(output_path), row["record_key"]),
+                ).fetchone()
+                if conflicting_record or (
+                    output_path.exists()
+                    and (previous_path is None or previous_path != output_path.resolve())
+                ):
+                    raise ValueError(
+                        f"Dataset filename already exists: {output_path.name}"
+                    )
+                self._write_dataset_document(document, output_path)
+                if previous_path and previous_path != output_path.resolve():
+                    old_path = previous_path
                     if old_path.exists():
                         old_path.unlink()
                 connection.execute(
@@ -263,16 +289,70 @@ class ManualUploadStore:
             "rejected_imports": counts.get("rejected", 0),
         }
 
-    def _write_dataset_document(self, document: dict) -> Path:
+    def _dataset_output_path(self, document: dict, source_filename: str) -> Path:
         category = _safe_slug(document["category"])
         if not category:
             raise ValueError("category must contain letters or digits")
-        record_slug = _safe_slug(document["record_key"]) or "uploaded-record"
-        record_hash = hashlib.sha256(document["record_key"].encode("utf-8")).hexdigest()[:8]
-        filename = f"{record_slug}-{record_hash}.txt"
-        output_dir = self.dataset_dir / category
+        source_stem = Path(self._safe_filename(source_filename)).stem
+        filename = f"{source_stem or 'upload'}.txt"
+        output_dir = self.dataset_dir / "upload" / category
         output_dir.mkdir(parents=True, exist_ok=True)
-        output_path = output_dir / filename
+        return output_dir / filename
+
+    def _migrate_approved_filenames(self, connection: sqlite3.Connection) -> None:
+        approved_records = connection.execute(
+            "SELECT record_key, document_json, output_path "
+            "FROM approved_dataset_records"
+        ).fetchall()
+        for approved in approved_records:
+            import_row = connection.execute(
+                """
+                SELECT filename
+                FROM dataset_imports
+                WHERE record_key = ? AND status = 'approved'
+                ORDER BY reviewed_at DESC
+                LIMIT 1
+                """,
+                (approved["record_key"],),
+            ).fetchone()
+            if not import_row:
+                continue
+
+            current_path = self._inside_dataset(Path(approved["output_path"]))
+            document = json.loads(approved["document_json"])
+            expected_path = self._dataset_output_path(
+                document, import_row["filename"]
+            )
+            if current_path == expected_path.resolve():
+                continue
+            if not current_path.exists():
+                if expected_path.exists():
+                    connection.execute(
+                        """
+                        UPDATE approved_dataset_records
+                        SET output_path = ?
+                        WHERE record_key = ?
+                        """,
+                        (str(expected_path), approved["record_key"]),
+                    )
+                continue
+            if expected_path.exists():
+                raise ValueError(
+                    f"Dataset filename already exists: {expected_path.name}"
+                )
+
+            os.replace(current_path, expected_path)
+            connection.execute(
+                """
+                UPDATE approved_dataset_records
+                SET output_path = ?
+                WHERE record_key = ?
+                """,
+                (str(expected_path), approved["record_key"]),
+            )
+
+    @staticmethod
+    def _write_dataset_document(document: dict, output_path: Path) -> Path:
         content = render_dataset_document(document)
         temporary = output_path.with_suffix(".tmp")
         temporary.write_text(content, encoding="utf-8")
