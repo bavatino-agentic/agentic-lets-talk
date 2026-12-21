@@ -40,20 +40,20 @@ def _render_staging_form() -> None:
     )
     with st.container(key="upload_primary_actions"):
         extract_clicked = st.button(
-            "Extract and stage",
+            "Extract",
             disabled=uploaded_file is None,
             use_container_width=True,
             key="stage_dataset_upload",
         )
         refresh_clicked = st.button(
-            "Refresh pending reviews",
+            "Refresh",
             use_container_width=True,
             key="refresh_pending_reviews",
         )
     if refresh_clicked:
         _load_pending_imports()
     if extract_clicked:
-        with st.spinner("Running Gemini OCR and schema extraction..."):
+        with st.spinner("Running extraction..."):
             try:
                 response = requests.post(
                     f"{API_URL}/datasets/imports",
@@ -155,7 +155,7 @@ def render_upload_popup() -> None:
     with st.container(key="knowledge_upload_drawer"):
         st.markdown(
             '<div class="knowledge-upload-drawer-heading">'
-            "<span>The digital file extraction</span>"
+            "<span>Upload Your Documents</span>"
             "</div>",
             unsafe_allow_html=True,
         )
@@ -170,7 +170,7 @@ def render_upload_popup() -> None:
             st.rerun()
         st.markdown(
             '<div class="knowledge-upload-drawer-subtitle">'
-            "Only approved records become data platform"
+            "Only approved records integrate into the data platform."
             "</div>",
             unsafe_allow_html=True,
         )

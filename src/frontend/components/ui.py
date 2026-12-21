@@ -114,34 +114,70 @@ def render_browser_bridge() -> None:
                 url.searchParams.delete('chat_id');
                 parentWin.history.replaceState(null, '', url);
             }
+            function syncThemeControl() {
+                const dark = doc.documentElement.dataset.theme === 'dark';
+                doc.querySelectorAll('.st-key-theme_toggle_toolbar button').forEach(button => {
+                    button.setAttribute('aria-label', dark
+                        ? 'Switch to light mode' : 'Switch to dark mode');
+                    const icon = button.querySelector('[data-testid="stIconMaterial"]');
+                    const name = dark ? 'light_mode' : 'dark_mode';
+                    if (icon && icon.textContent !== name) icon.textContent = name;
+                });
+            }
             function applyTheme(theme) {
                 doc.documentElement.dataset.theme = theme;
                 doc.body.dataset.theme = theme;
                 parentWin.localStorage.setItem('bavatino-theme', theme);
+                syncThemeControl();
             }
-            const requestedTheme = __REQUESTED_THEME__;
-            const savedTheme = requestedTheme
-                || doc.documentElement.dataset.theme
+            const savedTheme = doc.documentElement.dataset.theme
                 || parentWin.localStorage.getItem('bavatino-theme')
                 || 'light';
             applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
+            if (parentWin.__bavatinoThemeToggleHandler) {
+                doc.body.removeEventListener(
+                    'click', parentWin.__bavatinoThemeToggleHandler, true
+                );
+            }
+            parentWin.__bavatinoThemeToggleHandler = (event) => {
+                const button = event.target.closest?.(
+                    '.st-key-theme_toggle_toolbar button'
+                );
+                if (!button) return;
+                event.preventDefault();
+                event.stopPropagation();
+                event.stopImmediatePropagation();
+                applyTheme(doc.documentElement.dataset.theme === 'dark'
+                    ? 'light' : 'dark');
+            };
+            doc.body.addEventListener(
+                'click', parentWin.__bavatinoThemeToggleHandler, true
+            );
+            doc.body.dataset.bavatinoThemeToggleBound = 'true';
             function bindUploadPopupTrigger() {
-                if (doc.body.dataset.bavatinoUploadPopupBound === 'true') return;
-                doc.body.addEventListener('click', (event) => {
+                if (parentWin.__bavatinoUploadPopupHandler) {
+                    doc.body.removeEventListener(
+                        'click', parentWin.__bavatinoUploadPopupHandler, true
+                    );
+                }
+                parentWin.__bavatinoUploadPopupHandler = (event) => {
                     const uploadButton = event.target.closest?.(
                         '[data-testid="stChatInput"] button[aria-label="Upload files"]'
                     );
                     if (!uploadButton) return;
+                    event.preventDefault();
+                    event.stopPropagation();
+                    event.stopImmediatePropagation();
                     const popupButtons = [
                         ...doc.querySelectorAll('.st-key-open_upload_popup button')
                     ].filter(button => button.isConnected);
                     const popupButton = popupButtons.at(-1);
                     if (!popupButton) return;
-                    event.preventDefault();
-                    event.stopPropagation();
-                    event.stopImmediatePropagation();
                     parentWin.setTimeout(() => popupButton.click(), 0);
-                }, true);
+                };
+                doc.body.addEventListener(
+                    'click', parentWin.__bavatinoUploadPopupHandler, true
+                );
                 doc.body.dataset.bavatinoUploadPopupBound = 'true';
             }
             bindUploadPopupTrigger();
@@ -151,20 +187,7 @@ def render_browser_bridge() -> None:
                 if (main) main.scrollTop = 0;
             }
             function alignComposerControls() {
-                const themeControl = doc.querySelector(
-                    '.st-key-theme_toggle_toolbar'
-                );
-                const sidebar = doc.querySelector('[data-testid="stSidebar"]');
-                if (themeControl && sidebar) {
-                    const sidebarRect = sidebar.getBoundingClientRect();
-                    const compensation = Math.max(0, -sidebarRect.left);
-                    themeControl.style.position = 'fixed';
-                    themeControl.style.right = 'auto';
-                    themeControl.style.left = (
-                        parentWin.innerWidth - 100 + compensation
-                    ) + 'px';
-                    themeControl.style.width = '34px';
-                }
+                syncThemeControl();
                 const submitBtn = doc.querySelector(
                     '[data-testid="stChatInputSubmitButton"]'
                 );
@@ -211,8 +234,6 @@ def render_browser_bridge() -> None:
         </script>
         """.replace(
             "__ACTIVE_CHAT_ID__", json.dumps(st.session_state.current_chat_id)
-        ).replace(
-            "__REQUESTED_THEME__", json.dumps(st.session_state.ui_theme)
         ),
         height=0,
     )

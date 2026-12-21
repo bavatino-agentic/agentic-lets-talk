@@ -127,13 +127,18 @@ ollama pull qwen2.5:1.5b
 ### Step 5 — Launch the app
 
 ```bash
-python main.py       # Runs everything together
+python main.py                  # Runs everything together
+```
+
+**Just re-run UI Layer** 
+```bash
+streamlit run yourscript.py     # Restart Frontend
 ```
 
 That is it. This single command:
 \- Starts the FastAPI backend on <http://localhost:8000>
 \- Builds the document index on first run (~30 seconds)
-\- Starts the Streamlit chatbot on <http://localhost:8501>
+\- Starts the Streamlit UI layer on <http://localhost:8501>
 \- Opens your browser automatically
 
 **Note**

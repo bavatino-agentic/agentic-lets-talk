@@ -77,9 +77,20 @@ footer,
 
 /* Header controls */
 header,
+/* Keep the theme control visible through Streamlit's header. */
 [data-testid="stHeader"] {
     height: var(--header-height);
     background: var(--canvas) !important;
+}
+
+[data-testid="stHeader"] {
+    background: linear-gradient(
+        to left,
+        var(--canvas) 0 66px,
+        transparent 66px 100px,
+        var(--canvas) 100px
+    ) !important;
+    pointer-events: none;
 }
 
 [data-testid="stToolbar"] {
@@ -89,13 +100,27 @@ header,
     justify-content: flex-end;
     gap: 12px;
     padding: 0 20px;
-    background: var(--canvas) !important;
+    background: transparent !important;
+    pointer-events: none;
 }
 
 [data-testid="stStatusWidget"] {
-    order: 1;
+    position: absolute;
+    top: 50%;
+    left: 20px;
+    transform: translateY(-50%);
     margin: 0 !important;
     color: var(--muted);
+    pointer-events: auto;
+}
+
+[data-testid="stSidebarCollapsedControl"],
+[data-testid="stExpandSidebarButton"] {
+    pointer-events: auto;
+}
+
+body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatusWidget"] {
+    left: 64px;
 }
 
 [data-testid="stMainMenu"] {
@@ -161,7 +186,8 @@ header,
     position: fixed !important;
     top: 17px !important;
     right: 66px !important;
-    width: auto !important;
+    left: auto !important;
+    width: 34px !important;
     height: 34px !important;
     margin: 0 !important;
     display: block !important;
@@ -169,6 +195,18 @@ header,
     opacity: 1 !important;
     visibility: visible !important;
     z-index: 2100 !important;
+    background: var(--canvas);
+}
+
+.st-key-theme_toggle_toolbar::before {
+    content: "";
+    position: absolute;
+    top: -17px;
+    left: 0;
+    width: 100%;
+    height: var(--header-height);
+    background: var(--canvas);
+    z-index: -1;
 }
 
 .st-key-theme_toggle_toolbar > div {
@@ -215,13 +253,13 @@ header,
 
 .st-key-knowledge_upload_drawer {
     position: fixed !important;
-    top: 0 !important;
-    right: 0 !important;
+    top: calc(var(--header-height) + 1px) !important;
     bottom: 0 !important;
+    right: 0 !important;
     left: 0;
     width: 100vw;
     max-width: none !important;
-    height: 100dvh !important;
+    height: calc(100dvh - var(--header-height) - 1px) !important;
     max-height: none !important;
     box-sizing: border-box;
     margin: 0 !important;
@@ -232,12 +270,20 @@ header,
     border-left: 1px solid var(--line) !important;
     border-radius: 0 !important;
     background: var(--surface) !important;
-    box-shadow: -16px 0 40px rgba(34, 20, 61, 0.14) !important;
+    box-shadow: none !important;
     color: var(--text);
     transform: none !important;
     z-index: 2000;
     isolation: isolate;
     contain: layout paint;
+}
+
+@media (min-width: 769px) {
+    body:has([data-testid="stSidebar"][aria-expanded="true"])
+    .st-key-knowledge_upload_drawer {
+        left: 300px !important;
+        width: calc(100vw - 300px) !important;
+    }
 }
 
 .stMain:has(.st-key-knowledge_upload_drawer) > *
@@ -250,27 +296,34 @@ header,
     filter: none !important;
 }
 
+.stMain:has(.st-key-knowledge_upload_drawer) :has(> .st-key-theme_toggle_toolbar),
+.st-key-theme_toggle_toolbar,
+.st-key-theme_toggle_toolbar * {
+    filter: none !important;
+}
+
 .stMain:has(.st-key-knowledge_upload_drawer) {
     background: rgba(22, 12, 36, 0.28) !important;
 }
 
 .knowledge-upload-drawer-heading {
-    margin: -24px -24px 16px;
-    padding: 18px 56px 16px 24px;
+    margin: 0px 0px 20px;
+    padding: 10px 0;
     border-bottom: 1px solid var(--line);
     background: var(--surface);
     color: var(--text);
     font-family: var(--font-display);
-    font-size: 24px;
+    font-size: 1.2rem;
     font-weight: 700;
     line-height: 1.25;
 }
 
 .knowledge-upload-drawer-subtitle {
-    margin: -10px 0 8px;
-    font-size: 13px;
+    margin: -10px 0 30px;
+    font-size: 0.8rem;
     line-height: 1.5;
     color: var(--muted);
+    opacity: 0.5 !important;
 }
 
 .st-key-knowledge_upload_drawer [data-testid="stVerticalBlock"] {
@@ -327,11 +380,12 @@ body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stExpander
 .st-key-dataset_review_reason [data-baseweb="textarea"],
 .st-key-dataset_review_reason [data-baseweb="base-input"],
 .st-key-dataset_review_reason textarea {
-    min-height: 96px !important;
-    border: 1px solid var(--control-border) !important;
+    min-height: 60px !important;
+    border-color: var(--control-border) !important;
     border-radius: 10px !important;
     background: var(--surface) !important;
     color: var(--text) !important;
+    caret-color: var(--text) !important;
     box-shadow: none !important;
     outline: none !important;
 }
@@ -433,8 +487,7 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 }
 
 .st-key-close_knowledge_upload_drawer {
-    position: absolute !important;
-    top: calc(var(--header-height) + 12px) !important;
+    position: absolute !important; 
     right: 12px !important;
     width: 34px !important;
     height: 34px !important;
@@ -510,12 +563,14 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 }
 
 [data-testid="stSidebarCollapsedControl"] svg,
+[data-testid="stSidebarCollapsedControl"] [data-testid="stIconMaterial"],
 [data-testid="stExpandSidebarButton"] svg,
+[data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"],
 [data-testid="stSidebarCollapseButton"] svg,
 [data-testid="stSidebarCollapseButton"] [data-testid="stIconMaterial"] {
     width: 22px !important;
     height: 22px !important;
-    color: #A78BFA !important;
+    color: var(--brand-purple) !important;
     fill: currentColor;
 }
 
@@ -549,8 +604,8 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
     width: 100%;
     max-width: 820px;
     box-sizing: border-box;
-    margin: 3.5em auto;
-    padding: 0 28px 112px;
+    margin: 2.5em auto;
+    padding: 0 28px 120px;
 }
 
 /* Sidebar */
@@ -617,6 +672,7 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
     border-radius: 12px;
     background: rgba(255, 255, 255, 0.08) !important;
     color: #FFFFFF;
+    caret-color: #FFFFFF !important;
     line-height: 42px;
 }
 
@@ -1099,9 +1155,10 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 
 /* Composer */
 [data-testid="stChatInput"] {
-    width: min(760px, calc(100vw - 32px));
+    width: 100%;
     max-width: 760px;
     max-height: 64px;
+    box-sizing: border-box;
     margin: 0 auto;
     padding: 0;
     border: 1px solid rgba(124, 58, 237, 0.22);
@@ -1129,11 +1186,20 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
     min-height: 30px;
     background: transparent !important;
     color: var(--text);
+    caret-color: var(--text) !important;
     font-size: 17px;
 }
 
 [data-testid="stChatInput"] textarea::placeholder {
     color: var(--muted);
+}
+
+[data-testid="stChatInput"] [data-testid="stChatInputFileUploadButton"] {
+    position: relative;
+    box-sizing: border-box;
+    margin-right: 8px;
+    padding-right: 8px;
+    border-right: 1px solid var(--line) !important;
 }
 
 [data-testid="stChatInput"] button {
@@ -1252,6 +1318,70 @@ body:has(.processing-state) [data-testid="stChatInputSubmitButton"] {
     display: none !important;
 }
 
+/* Light theme overrides for Streamlit's native widgets. */
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stWidgetLabel"],
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stWidgetLabel"] p,
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stWidgetLabel"] svg {
+    color: var(--text) !important;
+}
+
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stTextInput"] [data-baseweb="input"],
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stTextInput"] [data-baseweb="base-input"] {
+    background: var(--surface) !important;
+    color: var(--text) !important;
+}
+
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stTextInput"] [data-baseweb="input"] {
+    border: 1px solid var(--control-border) !important;
+}
+
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stTextInput"] [data-baseweb="input"]:focus-within {
+    border-color: var(--brand-purple) !important;
+}
+
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stTextInput"] input {
+    color: var(--text) !important;
+    caret-color: var(--text);
+}
+
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stFileChip"] {
+    background: var(--surface) !important;
+}
+
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stFileChip"] div {
+    color: var(--text) !important;
+}
+
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stFileUploaderDropzone"] button,
+body[data-theme="light"] .st-key-upload_primary_actions button {
+    border-color: var(--control-border) !important;
+    background: var(--surface) !important;
+    color: var(--text) !important;
+}
+
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stFileUploaderDropzone"] button p,
+body[data-theme="light"] .st-key-upload_primary_actions button p {
+    color: inherit !important;
+}
+
+body[data-theme="light"] .st-key-upload_primary_actions button:disabled {
+    background: var(--canvas) !important;
+    color: var(--muted) !important;
+}
+
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stFileUploaderDropzone"] button:hover:not(:disabled),
+body[data-theme="light"] .st-key-upload_primary_actions button:hover:not(:disabled) {
+    border-color: var(--brand-purple) !important;
+    background: var(--brand-purple-soft) !important;
+}
+
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stFileUploaderDropzone"] small,
+body[data-theme="light"] .st-key-knowledge_upload_drawer [data-testid="stFileUploaderDropzoneInstructions"] {
+    color: var(--muted) !important;
+    font-size: 0.75rem !important;
+    opacity: 1;
+}
+
 /* Dark theme */
 body[data-theme="dark"] [data-testid="stToolbar"]::after {
     border-color: rgba(255, 255, 255, 0.28);
@@ -1286,7 +1416,7 @@ body[data-theme="dark"] .st-key-theme_toggle_toolbar button:hover {
 
 body[data-theme="dark"] .st-key-knowledge_upload_drawer {
     border-left-color: var(--line) !important;
-    box-shadow: -16px 0 40px rgba(0, 0, 0, 0.38) !important;
+    box-shadow: none !important;
     color: var(--text);
 }
 
@@ -1323,12 +1453,12 @@ body[data-theme="dark"] .st-key-upload_review_actions {
 }
 
 body[data-theme="dark"] .st-key-upload_review_actions button[kind="primary"] {
-    border-color: var(--brand-purple) !important;
+    border-color: var(--brand-cyan) !important;
     background: transparent !important;
 }
 
 body[data-theme="dark"] .st-key-upload_review_actions button[kind="secondary"] {
-    border-color:var(--brand-purple-soft) !important;
+    border-color:var(--brand-purple) !important;
     background: transparent !important;
     color: #FF9AA5 !important;
 }
@@ -1403,7 +1533,9 @@ body[data-theme="dark"] .st-key-close_knowledge_upload_drawer button:hover {
 }
 
 body[data-theme="dark"] [data-testid="stSidebarCollapsedControl"] svg,
+body[data-theme="dark"] [data-testid="stSidebarCollapsedControl"] [data-testid="stIconMaterial"],
 body[data-theme="dark"] [data-testid="stExpandSidebarButton"] svg,
+body[data-theme="dark"] [data-testid="stExpandSidebarButton"] [data-testid="stIconMaterial"],
 body[data-theme="dark"] [data-testid="stSidebarCollapseButton"] svg,
 body[data-theme="dark"] [data-testid="stSidebarCollapseButton"] [data-testid="stIconMaterial"] {
     color: #FFFFFF !important;
@@ -1434,6 +1566,18 @@ body[data-theme="dark"] [data-testid="stChatInput"] {
 
     [data-testid="stSidebar"] .st-key-new_chat button {
         font-size: 17px;
+    }
+}
+
+@media (min-width: 769px) and (max-width: 956px) {
+    .main-header {
+        min-height: calc(100dvh - 44px);
+    }
+}
+
+@media (min-width: 769px) and (max-width: 956px) and (max-height: 700px) {
+    .main-header {
+        margin-top: 14px;
     }
 }
 
@@ -1487,15 +1631,22 @@ body[data-theme="dark"] [data-testid="stChatInput"] {
         z-index: 1000;
     }
 
+    .st-key-close_knowledge_upload_drawer {
+        top: calc(var(--header-height) + 10px) !important;
+    }
+
     .st-key-theme_toggle_toolbar {
         top: 20px !important;
         right: 66px !important;
     }
 
+    .st-key-theme_toggle_toolbar::before {
+        top: -20px;
+    }
+
     .knowledge-upload-drawer-heading {
-        margin: -18px -18px 16px;
-        padding-right: 54px;
-        padding-left: 18px;
+        margin: 60px 0px 30px 0px;
+        padding: 0px 54px 20px 0px;
     }
 
     [data-testid="stSidebarCollapsedControl"],

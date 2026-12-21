@@ -86,14 +86,9 @@ def render_sidebar() -> None:
             )
 
     with st.container(key="theme_toggle_toolbar"):
-        if st.button(
+        st.button(
             "",
             icon=":material/dark_mode:",
             key="toggle_theme",
             help="Switch theme",
-        ):
-            current_theme = st.session_state.ui_theme or "light"
-            st.session_state.ui_theme = (
-                "light" if current_theme == "dark" else "dark"
-            )
-            st.rerun()
+        )
