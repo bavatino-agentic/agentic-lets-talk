@@ -138,13 +138,19 @@ To stop: press Ctrl+C in the terminal.
 
 ## RAG Development and Evaluation Workflow
 
-1.Production RAG behavior is implemented under `src/agent/`.
-2.Imports formerly under `app.core` and `app.backend` now use `src.agent` and `src.api`, respectively.
-3.Use `src.api.conn:app` as the API entry point and `src/frontend/index.py` as the Streamlit entry point.
-4.When upgrading an existing checkout, move `app/query_log.jsonl` to `data/query_log.jsonl` before removing the old `app` directory. If the destination already exists, back up or merge the files first.
-5.Query logs contain questions and answer excerpts and are excluded from Git.
-6.The notebooks are optional exploration and learning references. Running them is not required to build, start, evaluate, or operate the application.
-7.This is a retrieval-and-validation workflow, not base-model training or fine-tuning.
+1. Production RAG behavior is implemented under `src/agent/`.
+
+2. Imports formerly under `app.core` and `app.backend` now use `src.agent` and `src.api`, respectively.
+
+3. Use `src.api.conn:app` as the API entry point and `src/frontend/index.py` as the Streamlit entry point.
+
+4. When upgrading an existing checkout, move `app/query_log.jsonl` to `data/query_log.jsonl` before removing the old `app` directory. If the destination already exists, back up or merge the files first.
+
+5. Query logs contain questions and answer excerpts and are excluded from Git.
+
+6. The notebooks are optional exploration and learning references. Running them is not required to build, start, evaluate, or operate the application.
+
+7. This is a retrieval-and-validation workflow, not base-model training or fine-tuning.
 
 ```mermaid
 flowchart LR
@@ -191,21 +197,21 @@ Judge reason and confidence remain in the queue for audit. Rejected proposals re
 
 ### Execution Instructions
 
-1.Configure the provider values in `.env`.
+1. Configure the provider values in `.env`.
 
-2.Build or refresh the persistent index:
+2. Build or refresh the persistent index:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.agent.rag.indexer
 ```
 
-3.Run the retrieval and answer evaluation workflow:
+3. Run the retrieval and answer evaluation workflow:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.agent.evaluation.runner
 ```
 
-4.Start the production API and UI:
+4. Start the production API and UI:
 
 ```powershell
 .\.venv\Scripts\python.exe main.py
