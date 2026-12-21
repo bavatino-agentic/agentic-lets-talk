@@ -56,6 +56,11 @@ class ManualUploadOCRTests(unittest.TestCase):
             request["response_format"]["json_schema"]["name"], "dataset_document"
         )
         self.assertIn("Leave Policy", request["messages"][1]["content"])
+        self.assertIn("immutable source metadata", request["messages"][1]["content"])
+        self.assertIn(
+            "Preserve the uploaded filename exactly",
+            request["messages"][0]["content"],
+        )
 
     def test_image_extraction_sends_inline_vision_payload(self):
         payload = {

@@ -98,11 +98,13 @@ def extract_dataset_document(
     """Extract a normalized document without allowing invented fields."""
     prompt = (
         "Extract this document into the supplied JSON schema. Preserve the source "
-        "meaning, headings, dates, questions, and answers. Do not invent missing "
-        "information. Use the filename stem as record_key only when the document "
-        "has no stable policy, form, document, or record identifier. Split the text "
-        "into coherent sections and preserve the selected category exactly: "
-        f"{category!r}. Return only JSON."
+        "meaning, headings, dates, questions, and answers. The supplied filename "
+        "is immutable source metadata and must be preserved exactly for upload "
+        "identity; do not derive or rename a dataset filename in the output. Do "
+        "not invent missing information. Use the filename stem as record_key only "
+        "when the document has no stable policy, form, document, or record "
+        "identifier. Split the text into coherent sections and preserve the "
+        f"selected category exactly: {category!r}. Return only JSON."
     )
     if media_type in TEXT_MEDIA_TYPES or filename.lower().endswith(
         (".txt", ".csv", ".md")
@@ -133,7 +135,9 @@ def extract_dataset_document(
                 "role": "system",
                 "content": (
                     "You are an OCR and structured-data extraction service. "
-                    "Transcribe only visible or supplied evidence and apply the JSON schema."
+                    "Transcribe only visible or supplied evidence and apply the JSON "
+                    "schema. Preserve the uploaded filename exactly as source metadata; "
+                    "never change it or invent an output filename."
                 ),
             },
             {"role": "user", "content": user_content},
