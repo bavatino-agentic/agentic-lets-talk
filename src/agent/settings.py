@@ -13,6 +13,9 @@ POLICIES_FILE = DATA_DIR / "policies.json"
 POLICY_PROPOSALS_FILE = DATA_DIR / "policy_proposals.jsonl"
 EDGE_CASE_PROPOSALS_FILE = DATA_DIR / "edge_case_proposals.jsonl"
 DATASET_DIR = DATA_DIR / "dataset"
+UPLOAD_DIR = DATA_DIR / "uploads"
+UPLOAD_DB_PATH = DATA_DIR / "manual_uploads.sqlite3"
+UPLOAD_AUDIT_FILE = DATA_DIR / "upload_audit.jsonl"
 PROMPTS_DIR = DATA_DIR / "prompts"
 INDEX_DIR = DATA_DIR / "index_store"
 REVIEW_FILE = DATA_DIR / "review_queue.jsonl"
@@ -38,3 +41,4 @@ MAX_TOKENS = 4000
 RETRY_MAX_TOKENS = 6000
 
 INDEX_DIR.mkdir(exist_ok=True)
+UPLOAD_DIR.mkdir(exist_ok=True)

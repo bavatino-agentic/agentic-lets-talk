@@ -37,6 +37,13 @@ lets-talk/
 │   │   └── issue_logging.py            <- Shared runtime logging
 │   ├── api/                            <- FastAPI backend and chat storage
 │   └── frontend/                       <- Streamlit UI, styles, and assets
+│       ├── components/
+│       │   ├── chat.py                <- chat, composer, and async requests
+│       │   ├── sidebar.py             <- conversations and theme control
+│       │   ├── upload.py              <- OCR upload and approval popup
+│       │   ├── state.py               <- session and chat persistence
+│       │   └── ui.py                  <- shared assets and browser bridge
+│       └── index.py                   <- component composition entry point
 ├── tests/
 ├── .env.example
 ├── main.py                             <- START HERE — runs everything
@@ -152,6 +159,27 @@ To stop: press Ctrl+C in the terminal.
 
 7. This is a retrieval-and-validation workflow, not base-model training or fine-tuning.
 
+### Manual OCR dataset uploads
+
+The Streamlit sidebar's **Knowledge uploads** panel supports PNG, JPEG, PDF,
+TXT, CSV, and Markdown files. The configured Gemini-compatible vision model:
+
+1. OCRs the upload and extracts a fixed document schema.
+2. Matches the stable `record_key` against previously approved records.
+3. Produces field-level differences and stages the import in SQLite.
+4. Requires an HR reviewer to approve or reject the staged extraction.
+5. Writes approved content as section-aware chunks into `data/dataset/` and
+   refreshes ChromaDB, BGE embeddings, BM25, and reranking.
+6. Persists approval events in `data/upload_audit.jsonl` and
+   `data/manual_uploads.sqlite3`.
+
+Aggregate operational questions such as "How many pending dataset uploads are
+there?" use an allowlisted SQL tool. The model cannot submit arbitrary SQL.
+
+Original uploads remain in `data/uploads/` for audit purposes. They are not
+indexed until approved. Treat these local data paths as sensitive and restrict
+access to the machine running the application.
+
 ```mermaid
 flowchart LR
     A[Model Clients]          -->     B[Document Preparation]
@@ -177,6 +205,7 @@ flowchart LR
 | Evaluation | `src/agent/evaluation/runner.py` |
 | Query observability | `src/agent/observability/queries.py` |
 | Human review and feedback | `src/agent/feedback/review.py` |
+| Manual OCR upload, approval, and audit | `src/agent/ingestion/` |
 
 \- Conversational edge cases are configured in `data/edge_cases.json`. Each category supports exact `phrases`, regular-expression `patterns`, and a single `answer`. 
 \- The file is reloaded automatically when it changes, so greetings, farewells, gratitude, motivation, disappointment, noise, and off-topic responses can be updated without changing Python code.

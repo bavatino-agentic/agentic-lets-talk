@@ -5,6 +5,7 @@ langchain-text-splitters==1.1.2
 openai==2.41.0
 pydantic==2.13.4
 python-dotenv==1.2.2
+python-multipart==0.0.37
 rank-bm25==0.2.2
 requests==2.34.2
 sentence-transformers==5.5.1

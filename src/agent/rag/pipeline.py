@@ -6,6 +6,7 @@ from src.agent.models.llm import get_llm_client, get_model_name
 from src.agent.models.semantic import create_encoder, create_reranker
 from src.agent.feedback.review import export_approved_corrections
 from src.agent.gateway import AIGateway, guard_input
+from src.agent.ingestion.sql_tool import DatasetSqlTool
 from src.agent.gateway.policy_learning import (
     apply_approved_policy_cases,
     propose_policy_case,
@@ -36,6 +37,7 @@ class RAGPipeline:
         self.client = get_llm_client()
         self.model = get_model_name()
         self.gateway = AIGateway(self.client, self.model)
+        self.dataset_sql = DatasetSqlTool()
         self.system_prompt, self.user_template = load_prompts()
         self.chunks, self.database, self.collection = load_or_build_index(self.encoder)
         self.retriever = Retriever(
@@ -74,6 +76,9 @@ class RAGPipeline:
         moderation = guard_input(question)
         if moderation:
             return moderation
+        sql_answer = self.dataset_sql.answer(question)
+        if sql_answer:
+            return sql_answer
         instant_response = short_circuit_question(question)
         if instant_response:
             return instant_response
