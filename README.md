@@ -52,7 +52,7 @@ lets-talk/
 Open a terminal (in VS Code: Terminal -> New Terminal) / PowerShell and run:
 
 ```bash
-py -m venv .venv                            # python.exe -m venv .venv
+py -m venv .venv                            # Init virtual envrionment
 .venv\Scripts\activate                      # macOS/Linux: source .venv/bin/activate
 ```
 
@@ -124,31 +124,27 @@ python main.py       # Runs everything together
 ```
 
 That is it. This single command:
+\- Starts the FastAPI backend on <http://localhost:8000>
+\- Builds the document index on first run (~30 seconds)
+\- Starts the Streamlit chatbot on <http://localhost:8501>
+\- Opens your browser automatically
 
-- Starts the FastAPI backend on <http://localhost:8000>
-- Builds the document index on first run (~30 seconds)
-- Starts the Streamlit chatbot on <http://localhost:8501>
-- Opens your browser automatically
-
-First run: ~30 seconds to embed documents and build the index.
-Every run after: index loads from disk, starts in under 5 seconds.
-
+**Note**
+\- First run: ~30 seconds to embed documents and build the index.
+\- Every run after: index loads from disk, starts in under 5 seconds.
 To stop: press Ctrl+C in the terminal.
 
 ---
 
 ## RAG Development and Evaluation Workflow
 
-Production RAG behavior is implemented under `src/agent/`.
-Imports formerly under `app.core` and `app.backend` now use `src.agent` and
-`src.api`, respectively. The API entry point is `src.api.conn:app`, and the
-Streamlit entry point is `src/frontend/index.py`.
-If upgrading an existing checkout, move `app/query_log.jsonl` to
-`data/query_log.jsonl` before removing the old `app` directory. Back up or
-merge the files first if the destination already exists.
-Query logs contain questions and answer excerpts and are excluded from Git.
-The notebooks remain optional exploration and learning references; running them is no longer required to build, start, evaluate, or operate the application.
-This is a retrieval-and-validation workflow, not base-model training or fine-tuning.
+1.Production RAG behavior is implemented under `src/agent/`.
+2.Imports formerly under `app.core` and `app.backend` now use `src.agent` and `src.api`, respectively.
+3.Use `src.api.conn:app` as the API entry point and `src/frontend/index.py` as the Streamlit entry point.
+4.When upgrading an existing checkout, move `app/query_log.jsonl` to `data/query_log.jsonl` before removing the old `app` directory. If the destination already exists, back up or merge the files first.
+5.Query logs contain questions and answer excerpts and are excluded from Git.
+6.The notebooks are optional exploration and learning references. Running them is not required to build, start, evaluate, or operate the application.
+7.This is a retrieval-and-validation workflow, not base-model training or fine-tuning.
 
 ```mermaid
 flowchart LR
@@ -163,7 +159,7 @@ flowchart LR
 ```
 
 | Responsibility | Python module |
-|----------------|---------------|
+| ---------------- | --------------- |
 | Provider and local model clients | `src/agent/models/` |
 | AI policy and provider gateway | `src/agent/gateway/` |
 | Dataset cleaning and chunking | `src/agent/rag/documents.py` |
@@ -176,40 +172,40 @@ flowchart LR
 | Query observability | `src/agent/observability/queries.py` |
 | Human review and feedback | `src/agent/feedback/review.py` |
 
-Conversational edge cases are configured in `data/edge_cases.json`. Each category supports exact `phrases`, regular-expression `patterns`, and a single `answer`. 
-The file is reloaded automatically when it changes, so greetings, farewells, gratitude, motivation, disappointment, noise, and off-topic responses can be updated without changing Python code.
+\- Conversational edge cases are configured in `data/edge_cases.json`. Each category supports exact `phrases`, regular-expression `patterns`, and a single `answer`. 
+\- The file is reloaded automatically when it changes, so greetings, farewells, gratitude, motivation, disappointment, noise, and off-topic responses can be updated without changing Python code.
 
-AI policy enforcement is configured separately in `data/policies.json` and executed by `src/agent/gateway/input_guard.py`.
+\- AI policy enforcement is configured separately in `data/policies.json` and executed by `src/agent/gateway/input_guard.py`.
 Provider access for RAG generation and background learning is centralized in `src/agent/gateway/client.py`.
-Unmatched user input is evaluated asynchronously for possible new policy patterns. Proposals are stored in `data/policy_proposals.jsonl` without the raw question, independently judged, and applied only when confidence is at least `0.95`.
+\- Unmatched user input is evaluated asynchronously for possible new policy patterns. Proposals are stored in `data/policy_proposals.jsonl` without the raw question, independently judged, and applied only when confidence is at least `0.95`.
 
-When a question has no relevant documentation, the LLM also classifies it in a background thread. Candidate conversational edge cases are deduplicated into `data/edge_case_proposals.jsonl`.
-A separate model-as-judge prompt validates the category, phrase fidelity, response safety, and absence of factual or account intent.
+\- When a question has no relevant documentation, the LLM also classifies it in a background thread. Candidate conversational edge cases are deduplicated into `data/edge_case_proposals.jsonl`.
+\- A separate model-as-judge prompt validates the category, phrase fidelity, response safety, and absence of factual or account intent.
 Proposals judged valid with confidence of at least `0.90` are marked `approved: true`; the next query adds them to `data/edge_cases.json`.
 Judge reason and confidence remain in the queue for audit. Rejected proposals retain `approved: false`.
 
-Low-confidence, non-noise questions are automatically deduplicated into `data/review_queue.jsonl`.
-A maintainer can record trusted human review decisions with `save_feedback()` in `src/agent/feedback/review.py`.
-Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/product/reviewed_answers.txt`.
-The next query detects the change and refreshes the vector index, so approved corrections become retrievable without restarting the application.
+\- Low-confidence, non-noise questions are automatically deduplicated into `data/review_queue.jsonl`.
+\- A maintainer can record trusted human review decisions with `save_feedback()` in `src/agent/feedback/review.py`.
+\- Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/product/reviewed_answers.txt`.
+\- The next query detects the change and refreshes the vector index, so approved corrections become retrievable without restarting the application.
 
 ### Execution Instructions
 
-1. Configure the provider values in `.env`.
+1.Configure the provider values in `.env`.
 
-2. Build or refresh the persistent index:
+2.Build or refresh the persistent index:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.agent.rag.indexer
 ```
 
-3. Run the retrieval and answer evaluation workflow:
+3.Run the retrieval and answer evaluation workflow:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.agent.evaluation.runner
 ```
 
-4. Start the production API and UI:
+4.Start the production API and UI:
 
 ```powershell
 .\.venv\Scripts\python.exe main.py
@@ -223,13 +219,11 @@ The index automatically rebuilds when files under `data/dataset/` change. Add fa
 
 The chatbot opens in your browser at <http://localhost:8501>
 
-- Type any question in the chat box
-- Answers are grounded in the support documents
-- Each answer shows the source document and confidence level
-- Suggested questions appear on the home screen
-- Chat history is saved locally in plaintext in `data/chat_history.sqlite3`,
-  shared by all users of this app instance, and excluded from Git. Use the
-  sidebar to search or reopen a chat; **New chat** starts a separate conversation.
+\- Type any question in the chat box
+\- Answers are grounded in the support documents
+\- Each answer shows the source document and confidence level
+\- Suggested questions appear on the home screen
+\- Chat history is saved locally in plaintext in `data/chat_history.sqlite3`, shared by all users of this app instance, and excluded from Git. Use the sidebar to search or reopen a chat; **New chat** starts a separate conversation.
 
 Try these:
 
@@ -247,19 +241,19 @@ Try these:
 
 The application accepts any OpenAI-compatible API through these variables:
 
-Variable | Purpose
----------|--------
-`LLM_API_BASE_URL` | Provider API base URL
-`LLM_API_KEY` | API key, or omit for a provider that requires no authentication
-`LLM_MODEL` | Model name exposed by the provider
-`HF_TOKEN` | Optional Hugging Face token for higher model-download rate limits
+| Variable | Purpose |
+| --------- | -------- |
+| `LLM_API_BASE_URL` | Provider API base URL |
+| `LLM_API_KEY` | API key, or omit for a provider that requires no authentication |
+| `LLM_MODEL` | Model name exposed by the provider |
+| `HF_TOKEN` | Optional Hugging Face token for higher model-download rate limits |
 
 ---
 
 ## Adapting to Your Own Domain
 
 | What to change | Where |
-|----------------|-------|
+| -------------- | ------- |
 | Your documents | Replace the data/dataset/ folder with your own .txt files |
 | Chunk size | CHUNK_SIZE in src/agent/settings.py (300 for short support documents, 600 for longer docs) |
 | Product name | product_name= in src/agent/rag/pipeline.py query() method |
@@ -276,30 +270,31 @@ The index will be rebuilt automatically on next launch.
 Application startup failures, API errors, and chatbot request errors are recorded in `issue.log` at the project root. Entries include timestamps, process IDs, and error categories or HTTP status codes, but not questions, answers, or API keys.
 The file is created when the application starts and is excluded from Git.
 
-Problem                         | Fix
---------------------------------|--------------------------------------------------
-(genai_env) not showing         | Run genai_env\Scripts\activate again
-ModuleNotFoundError             | Run pip install -r requirements.txt
-No API key found error          | Check .env exists and key has no extra spaces
-Browser does not open           | Go to <http://localhost:8501> manually
-Port already in use             | Restart machine, or change ports in main.py
-503 model or endpoint not found | For Gemini, set `LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/` and verify `LLM_MODEL`; restart the app after editing `.env`.
-Index builds every time         | Do not delete data/index_store/ between runs
-Slow first startup              | Normal — embedding ~30 docs takes ~30 seconds once
+| Problem | Fix |
+| ------- | --- |
+| (genai_env) not showing | Run genai_env\Scripts\activate again |
+| ModuleNotFoundError | Run pip install -r requirements.txt |
+| No API key found error | Check .env exists and key has no extra spaces |
+| Browser does not open | Go to <http://localhost:8501> manually |
+| Port already in use | Restart machine, or change ports in main.py |
+| 503 model or endpoint not found | For Gemini, set `LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/` and verify `LLM_MODEL`; restart the app after editing `.env`. |
+| Index builds every time | Do not delete data/index_store/ between runs |
+| Slow first startup | Normal — embedding ~30 docs takes ~30 seconds once |
 
 ---
 
 ## Teaching Notebooks - using for demontration and reseaching functions
 
-- Demonstrations
-- Data exploration
-- Evaluation reports
-- Experiments and debugging
-- Human-review workflows
+\- Demonstrations
+\- Data exploration
+\- Evaluation reports
+\- Experiments and debugging
+\- Human-review workflows
 
 The notebooks/ folder contains 9 step-by-step notebooks that walk through building this system from scratch, one concept at a time. Open them in Jupyter Lab or upload to Google Colab for cloud computing
 
-### Using Jupyter Lab
+**Jupyter Lab**
+Instal lib and using directly
 
 ```bash
     pip install jupyterlab
@@ -307,7 +302,7 @@ The notebooks/ folder contains 9 step-by-step notebooks that walk through buildi
 
 ```
 
-### Or upload them to Google Colab
-- URL: <https://colab.research.google.com/>
+**Or upload them to Google Colab**
+URL: <https://colab.research.google.com/>
 
 ---

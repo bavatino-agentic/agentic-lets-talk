@@ -43,22 +43,6 @@ body,
     font-family: var(--font-body);
 }
 
-:root:not([data-theme="light"]) {
-    --brand-deep: #EEE7FF;
-    --brand-purple: #A78BFA;
-    --brand-purple-soft: #2B2043;
-    --brand-cyan: #67D4FF;
-    --canvas: #120E1B;
-    --surface: #211A2E;
-    --text: #F5F0FF;
-    --muted: #B8ABC9;
-    --line: #3A304A;
-    --control-border: rgba(255, 255, 255, 0.28);
-    --shadow-sm: none;
-    --shadow-lg: 0 10px 34px rgba(0, 0, 0, 0.32);
-    color-scheme: dark;
-}
-
 body,
 [data-testid="stAppViewContainer"],
 .stMain,
