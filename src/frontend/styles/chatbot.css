@@ -188,10 +188,10 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
 
 .theme-toggle {
     order: 2;
-    width: 34px;
-    height: 34px;
+    width: 50px;
+    height: 50px;
     margin: 0;
-    padding: 7px;
+    padding: 10px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
@@ -229,8 +229,8 @@ body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatu
     top: 17px !important;
     right: 66px !important;
     left: auto !important;
-    width: 34px !important;
-    height: 34px !important;
+    width: 45px !important;
+    height: 45px !important;
     margin: 0 !important;
     display: block !important;
     overflow: visible !important;
@@ -1274,11 +1274,10 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
 
 [data-testid="stChatInput"] button[aria-label="Upload files"]:hover,
 [data-testid="stChatInput"] button[aria-label="Upload files"]:focus-visible {
-    border: 0 !important;
-    background: var(--brand-cyan);
-    color: var(--on-accent);
+    border: 0 !important; 
+    color: var(--brand-cyan);
     filter: none;
-    transform: translateY(-1px);
+    transform: translateX(-1px);
 }
 
 [data-testid="stChatInput"] button {
