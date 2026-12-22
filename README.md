@@ -133,7 +133,8 @@ ollama pull qwen2.5:1.5b
 python main.py                  # Runs everything together
 ```
 
-**Just re-run UI Layer** 
+#### Just re-run UI Layer
+
 ```bash
 streamlit run src/frontend/index.py     # Restart Frontend
 ```
@@ -223,7 +224,7 @@ flowchart LR
 | Human review and feedback | `src/agent/feedback/review.py` |
 | Manual OCR upload, approval, and audit | `src/agent/ingestion/` |
 
-\- Conversational edge cases are configured in `data/edge_cases.json`. Each category supports exact `phrases`, regular-expression `patterns`, and a single `answer`. 
+\- Conversational edge cases are configured in `data/edge_cases.json`. Each category supports exact `phrases`, regular-expression `patterns`, and a single `answer`.
 \- The file is reloaded automatically when it changes, so greetings, farewells, gratitude, motivation, disappointment, noise, and off-topic responses can be updated without changing Python code.
 
 \- AI policy enforcement is configured separately in `data/policies.json` and executed by `src/agent/gateway/input_guard.py`.
