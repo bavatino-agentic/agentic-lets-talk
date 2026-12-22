@@ -28,23 +28,52 @@ def load_chunks() -> list[dict]:
     chunks = []
     for filepath in glob.glob(str(DATASET_DIR / "**" / "*.txt"), recursive=True):
         path = Path(filepath)
-        raw = re.sub(r"\s+", " ", path.read_text(encoding="utf-8")).strip()
+        raw = path.read_text(encoding="utf-8").strip()
         if not raw:
             continue
-        for index, chunk in enumerate(splitter.split_text(raw)):
-            chunks.append(
-                {
-                    "text": chunk,
-                    "doc_id": path.stem,
-                    "category": path.parent.name,
-                    "chunk_idx": index,
-                    "filepath": filepath,
-                }
-            )
+        chunk_index = 0
+        for section_name, section_text in _sectioned_document(raw):
+            cleaned = re.sub(r"[ \t]+\n", "\n", section_text).strip()
+            for chunk in splitter.split_text(cleaned):
+                chunks.append(
+                    {
+                        "text": chunk,
+                        "doc_id": path.stem,
+                        "category": path.parent.name,
+                        "section": section_name,
+                        "chunk_idx": chunk_index,
+                        "filepath": filepath,
+                    }
+                )
+                chunk_index += 1
     return chunks
 
 
 def format_context(chunks: list[dict]) -> str:
     return "\n\n---\n\n".join(
-        f"[{chunk['meta']['doc_id']}]\n{chunk['text']}" for chunk in chunks
+        f"[{chunk['meta']['doc_id']} | {chunk['meta'].get('section', 'document')}]\n"
+        f"{chunk['text']}"
+        for chunk in chunks
     )
+
+
+def _sectioned_document(raw: str) -> list[tuple[str, str]]:
+    lines = raw.splitlines()
+    sections: list[tuple[str, list[str]]] = []
+    heading = "document"
+    body: list[str] = []
+    for line in lines:
+        match = re.match(r"^#{1,3}\s+(.+?)\s*$", line)
+        if not match:
+            body.append(line)
+            continue
+        if body:
+            sections.append((heading, body))
+        heading = match.group(1).strip()
+        body = [heading]
+    if body:
+        sections.append((heading, body))
+    return [
+        (name, re.sub(r"\n{3,}", "\n\n", "\n".join(content)))
+        for name, content in sections
+    ]

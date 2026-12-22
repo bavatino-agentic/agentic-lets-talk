@@ -13,7 +13,7 @@ from src.agent.settings import (
 )
 
 
-INDEX_FORMAT = 2
+INDEX_FORMAT = 3
 
 
 def load_or_build_index(encoder):

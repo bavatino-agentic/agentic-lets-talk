@@ -9,4 +9,6 @@ __pycache__/
 *.jsonl
 /issue.log
 /data/chat_history*
+/data/manual_uploads.sqlite3
+/data/uploads/
 .ipynb_checkpoints/

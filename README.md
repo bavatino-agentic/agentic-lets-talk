@@ -15,9 +15,13 @@ lets-talk/
 ├── data/
 │   ├── suggestions.json                <- Welcome-screen suggestions
 │   ├── dataset/
-│   │   ├── pricing/
-│   │   ├── features/
-│   │   └── troubleshooting/
+│   │   ├── system/                     <- Built-in knowledge
+│   │   │   ├── pricing/
+│   │   │   ├── features/
+│   │   │   ├── product/
+│   │   │   └── troubleshooting/
+│   │   └── upload/                     <- Approved manual uploads
+│   │       └── <category>/<original-name>.txt
 │   ├── prompts/
 │   │   └── v1/
 │   │       ├── system.txt
@@ -37,6 +41,13 @@ lets-talk/
 │   │   └── issue_logging.py            <- Shared runtime logging
 │   ├── api/                            <- FastAPI backend and chat storage
 │   └── frontend/                       <- Streamlit UI, styles, and assets
+│       ├── components/
+│       │   ├── chat.py                <- chat, composer, and async requests
+│       │   ├── sidebar.py             <- conversations and theme control
+│       │   ├── upload.py              <- OCR upload and approval popup
+│       │   ├── state.py               <- session and chat persistence
+│       │   └── ui.py                  <- shared assets and browser bridge
+│       └── index.py                   <- component composition entry point
 ├── tests/
 ├── .env.example
 ├── main.py                             <- START HERE — runs everything
@@ -120,13 +131,18 @@ ollama pull qwen2.5:1.5b
 ### Step 5 — Launch the app
 
 ```bash
-python main.py       # Runs everything together
+python main.py                  # Runs everything together
+```
+
+**Just re-run UI Layer** 
+```bash
+streamlit run src/frontend/index.py     # Restart Frontend
 ```
 
 That is it. This single command:
 \- Starts the FastAPI backend on <http://localhost:8000>
 \- Builds the document index on first run (~30 seconds)
-\- Starts the Streamlit chatbot on <http://localhost:8501>
+\- Starts the Streamlit UI layer on <http://localhost:8501>
 \- Opens your browser automatically
 
 **Note**
@@ -151,6 +167,35 @@ To stop: press Ctrl+C in the terminal.
 6. The notebooks are optional exploration and learning references. Running them is not required to build, start, evaluate, or operate the application.
 
 7. This is a retrieval-and-validation workflow, not base-model training or fine-tuning.
+
+### Manual OCR dataset uploads
+
+The Streamlit **Knowledge Uploads** panel, available from the chat composer,
+supports PNG, JPEG, PDF, TXT, CSV, and Markdown files. The configured
+Gemini-compatible vision model:
+
+1. OCRs the upload and extracts a fixed document schema.
+2. Matches the stable `record_key` against previously approved records.
+3. Produces field-level differences and stages the import in SQLite.
+4. Requires an HR reviewer to approve or reject the staged extraction.
+5. Writes approved content as section-aware text into
+   `data/dataset/upload/<category>/<original-name>.txt` and refreshes ChromaDB,
+   BGE embeddings, BM25, and reranking. The original uploaded extension is
+   replaced with `.txt`; the filename stem and category are preserved.
+6. Persists approval events in `data/upload_audit.jsonl` and
+   `data/manual_uploads.sqlite3`.
+
+Built-in knowledge belongs under `data/dataset/system/<category>/`. Approved
+manual uploads belong under `data/dataset/upload/<category>/`. Existing approved
+records using legacy locations are reconciled to this structure when the
+application starts.
+
+Aggregate operational questions such as "How many pending dataset uploads are
+there?" use an allowlisted SQL tool. The model cannot submit arbitrary SQL.
+
+Original uploads remain in `data/uploads/` for audit purposes. They are not
+indexed until approved. Treat these local data paths as sensitive and restrict
+access to the machine running the application.
 
 ```mermaid
 flowchart LR
@@ -177,6 +222,7 @@ flowchart LR
 | Evaluation | `src/agent/evaluation/runner.py` |
 | Query observability | `src/agent/observability/queries.py` |
 | Human review and feedback | `src/agent/feedback/review.py` |
+| Manual OCR upload, approval, and audit | `src/agent/ingestion/` |
 
 \- Conversational edge cases are configured in `data/edge_cases.json`. Each category supports exact `phrases`, regular-expression `patterns`, and a single `answer`. 
 \- The file is reloaded automatically when it changes, so greetings, farewells, gratitude, motivation, disappointment, noise, and off-topic responses can be updated without changing Python code.
@@ -192,7 +238,7 @@ Judge reason and confidence remain in the queue for audit. Rejected proposals re
 
 \- Low-confidence, non-noise questions are automatically deduplicated into `data/review_queue.jsonl`.
 \- A maintainer can record trusted human review decisions with `save_feedback()` in `src/agent/feedback/review.py`.
-\- Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/product/reviewed_answers.txt`.
+\- Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/system/product/reviewed_answers.txt`.
 \- The next query detects the change and refreshes the vector index, so approved corrections become retrievable without restarting the application.
 
 ### Execution Instructions
@@ -260,7 +306,8 @@ The application accepts any OpenAI-compatible API through these variables:
 
 | What to change | Where |
 | -------------- | ------- |
-| Your documents | Replace the data/dataset/ folder with your own .txt files |
+| System documents | Add `.txt` files under `data/dataset/system/<category>/` |
+| Uploaded documents | Use the Knowledge Uploads flow; approved files are stored under `data/dataset/upload/<category>/` |
 | Chunk size | CHUNK_SIZE in src/agent/settings.py (300 for short support documents, 600 for longer docs) |
 | Product name | product_name= in src/agent/rag/pipeline.py query() method |
 | Persona + rules | Edit data/prompts/v1/system.txt |
