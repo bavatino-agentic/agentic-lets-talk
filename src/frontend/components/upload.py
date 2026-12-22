@@ -146,10 +146,10 @@ def _render_review_queue() -> None:
                 "message": result.get("warning")
                 or ("Record approved and indexed." if approve else "Record rejected."),
             }
-            st.session_state.pending_dataset_imports = [
-                item for item in pending_imports if item["id"] != selected["id"]
-            ]
+            st.session_state.pending_dataset_imports = []
             st.session_state.chat_upload_results = []
+            st.session_state.pop(f"extracted_record_{selected['id']}", None)
+            st.session_state.pop("dataset_review_reason", None)
             st.rerun()
         else:
             show_api_error(response, "Unable to review this record.")
