@@ -853,7 +853,7 @@ body:has(.st-key-knowledge_upload_drawer) [data-testid="stBottom"] {
     border: 0;
     border-radius: 11px;
     background: var(--sidebar-control);
-    color: var(--on-accent);
+    color: var(--brand-deep);
     box-shadow: 0 8px 20px rgba(44, 13, 101, 0.14);
     font-weight: 600;
 }
