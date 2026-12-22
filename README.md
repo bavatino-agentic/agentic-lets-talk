@@ -265,6 +265,63 @@ Judge reason and confidence remain in the queue for audit. Rejected proposals re
 
 The index automatically rebuilds when files under `data/dataset/` change. Add failing production questions to `DEFAULT_GOLDEN_SET` in `src/agent/evaluation/runner.py` or load review-derived cases with `feedback_to_golden()` from `src/agent/feedback/review.py`.
 
+## Result & Performance Evaluation
+
+### Latest executable evaluation
+
+- **Evaluation date:** 2026-12-22
+- **Runner:** `src/agent/evaluation/runner.py`
+- **Model:** `gemini-3.5-flash`
+- **Index:** 47 chunks loaded from the persistent ChromaDB index
+- **Evaluation set:** 2 pricing-policy golden cases
+
+| Metric | Result | Definition |
+| --- | ---: | --- |
+| Retrieval precision / hit rate | **1.000** | Expected source document appears in the retrieved and reranked result set |
+| Answer correctness | **1.000** | Generated answer contains at least one expected answer phrase |
+| Retrieval misses | **0** | Cases where the expected source was not retrieved |
+| Correctness failures | **0** | Cases where the answer omitted all expected phrases |
+
+```text
+{'precision': 1.0, 'misses': []}
+{'correctness': 1.0, 'failures': []}
+```
+
+### Evaluated cases
+
+| Question | Expected source | Expected answer evidence | Result |
+| --- | --- | --- | --- |
+| How many projects on the free tier? | `free_tier_limits` | `3 active projects` | Pass |
+| Does the free tier include Jira integration? | `free_tier_limits` | `Pro or Enterprise` | Pass |
+
+### Reproduce
+
+```powershell
+.\.venv\Scripts\python.exe -m src.agent.evaluation.runner
+```
+
+### Interpretation and limitations
+
+The result confirms the current pricing scenarios retrieve the intended source
+and produce the expected factual phrases. It is a small, local regression
+baseline rather than a statistically representative quality benchmark.
+
+- Retrieval is reported as a document-level hit rate because every case has one
+  expected document; it is not mean average precision or recall at chunk level.
+- Answer correctness is phrase containment, not semantic equivalence, factuality,
+  groundedness, or citation correctness.
+- The current set contains two cases and should be expanded before using the
+  score as a release-quality gate.
+- Ragas faithfulness/relevance metrics and a separate independent LLM-judge
+  report are not included in this executable result yet. The teaching notebook
+  can be used for Ragas experiments, but it is not part of the production
+  evaluation command.
+
+Add regression cases to `DEFAULT_GOLDEN_SET` when production questions fail,
+and include edge cases from approved feedback through `feedback_to_golden()`.
+Future evaluation reports should record faithfulness, context precision/recall,
+answer relevance, citation validity, latency, and independent-judge agreement.
+
 ---
 
 ## What You Will See (User Interface)
