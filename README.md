@@ -62,7 +62,7 @@ lets-talk/
 Open a terminal (in VS Code: Terminal -> New Terminal) / PowerShell and run:
 
 ```bash
-py -m venv .venv                            # Init virtual envrionment
+py -m venv .venv                            # Init virtual environment
 .venv\Scripts\activate                      # macOS/Linux: source .venv/bin/activate
 ```
 
@@ -73,7 +73,7 @@ You should see `(.venv)` at the start of the prompt.
 ### Step 2 — Install dependencies and libraries
 
 ```bash
-py -m pip install --upgrade pip             # Upgrade new pip version
+py -m pip install --upgrade pip             # Upgrade to the latest pip version
 pip install -r requirements.txt             # This takes 3-5 minutes on first run.
 ```
 
@@ -97,7 +97,7 @@ Do not commit `.env`; use `.env.example` as the template.
 
 **Configure an AI Model-compatible LLM API (cloud or local) in `.env`**
 
-Get the LLM Model API Key from the provider and set `.evn`
+Get the LLM Model API Key from the provider and set `.env`
 
 ```text
 LLM_API_BASE_URL=https://your-ai-model-provider.example/v1
@@ -243,21 +243,21 @@ Judge reason and confidence remain in the queue for audit. Rejected proposals re
 
 ### Execution Instructions
 
-1.Configure the provider values in `.env`.
+1. Configure the provider values in `.env`.
 
-2.Build or refresh the persistent index:
+2. Build or refresh the persistent index:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.agent.rag.indexer
 ```
 
-3.Run the retrieval and answer evaluation workflow:
+3. Run the retrieval and answer evaluation workflow:
 
 ```powershell
 .\.venv\Scripts\python.exe -m src.agent.evaluation.runner
 ```
 
-4.Start the production API and UI:
+4. Start the production API and UI:
 
 ```powershell
 .\.venv\Scripts\python.exe main.py
@@ -277,7 +277,7 @@ The index automatically rebuilds when files under `data/dataset/` change. Add fa
 
 | Metric | Result | Definition |
 | --- | ---: | --- |
-| Retrieval precision / hit rate | **1.000** | Expected source document appears in the retrieved and reranked result set |
+| Retrieval precision/hit rate | **1.000** | Expected source document appears in the retrieved and reranked result set |
 | Answer correctness | **1.000** | Generated answer contains at least one expected answer phrase |
 | Retrieval misses | **0** | Cases where the expected source was not retrieved |
 | Correctness failures | **0** | Cases where the answer omitted all expected phrases |
@@ -302,12 +302,12 @@ The index automatically rebuilds when files under `data/dataset/` change. Add fa
 
 ### Interpretation and limitations
 
-The result confirms the current pricing scenarios retrieve the intended source
+The result confirms that the current pricing scenarios retrieve the intended source
 and produce the expected factual phrases. It is a small, local regression
 baseline rather than a statistically representative quality benchmark.
 
 - Retrieval is reported as a document-level hit rate because every case has one
-  expected document; it is not mean average precision or recall at chunk level.
+  expected document; it is not mean average precision or recall at the chunk level.
 - Answer correctness is phrase containment, not semantic equivalence, factuality,
   groundedness, or citation correctness.
 - The current set contains two cases and should be expanded before using the
@@ -371,7 +371,7 @@ The application accepts any OpenAI-compatible API through these variables:
 | Collection name | COLLECTION_NAME in src/agent/settings.py |
 
 After changing documents: delete the data/index_store/chroma_db folder.
-The index will be rebuilt automatically on next launch.
+The index will be rebuilt automatically on the next launch.
 
 ---
 
@@ -384,7 +384,7 @@ The file is created when the application starts and is excluded from Git.
 | ------- | --- |
 | (genai_env) not showing | Run genai_env\Scripts\activate again |
 | ModuleNotFoundError | Run pip install -r requirements.txt |
-| No API key found error | Check .env exists and key has no extra spaces |
+| No API key found error | Check .env exists, and key has no extra spaces |
 | Browser does not open | Go to <http://localhost:8501> manually |
 | Port already in use | Restart machine, or change ports in main.py |
 | 503 model or endpoint not found | For Gemini, set `LLM_API_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai/` and verify `LLM_MODEL`; restart the app after editing `.env`. |
@@ -393,7 +393,7 @@ The file is created when the application starts and is excluded from Git.
 
 ---
 
-## Teaching Notebooks - using for demontration and reseaching functions
+## Teaching Notebooks - using for demonstration and researching functions
 
 \- Demonstrations
 \- Data exploration
@@ -404,7 +404,7 @@ The file is created when the application starts and is excluded from Git.
 The notebooks/ folder contains 9 step-by-step notebooks that walk through building this system from scratch, one concept at a time. Open them in Jupyter Lab or upload to Google Colab for cloud computing
 
 **Jupyter Lab**
-Instal lib and using directly
+Install lib and use directly
 
 ```bash
     pip install jupyterlab
