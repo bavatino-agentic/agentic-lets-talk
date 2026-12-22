@@ -168,12 +168,14 @@ def _render_welcome() -> None:
         return
     st.markdown(
         '<div class="main-header">'
-        '<span class="welcome-eyebrow">Bavatino intelligent assistant</span>'
-        '<span class="welcome-title">Hello friend,<br>'
-        "<span>let's talk.</span></span>"
-        "<span class=\"main-subtitle\">Get precise, source-based guidance for "
-        "Let's Talk.<br>Choose a topic below or ask anything in the conversation "
-        "box.</span></div>",
+            '<span class="welcome-eyebrow">Bavatino Intelligent Proffessional Assistant</span>'
+            '<span class="welcome-title">Hello friend,<br>'
+                "<span>let's talk.</span></span>"
+            "<span class=\"main-subtitle\">"
+                "Get knowledgeable, personalized, performance-driven guidance for your needs."
+                "<br>Choose a topic below to explore or start asking anything."
+            "</span>"
+        "</div>",
         unsafe_allow_html=True,
     )
     suggestions = load_suggestions(

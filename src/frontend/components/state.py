@@ -26,6 +26,7 @@ def initialize_state() -> None:
         "chat_error": None,
         "request_in_progress": False,
         "active_request": None,
+        "ui_theme": None,
     }
     for key, value in defaults.items():
         if key not in st.session_state:
