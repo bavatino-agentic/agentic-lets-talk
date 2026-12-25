@@ -2616,5 +2616,163 @@ class ReviewerLearningPromptTests(unittest.TestCase):
         self.assertIn("Apply this template", prompt_box.placeholder)
 
 
+class DuplicateUploadHandlingTests(unittest.TestCase):
+    def _doc(self, record_key: str, title: str, content: str, category: str = "hr"):
+        from src.agent.ingestion.ocr import ExtractedDatasetDocument
+
+        return ExtractedDatasetDocument.model_validate(
+            {
+                "record_key": record_key,
+                "title": title,
+                "category": category,
+                "effective_date": "2026-01-01",
+                "summary": f"Summary for {title}.",
+                "sections": [{"heading": "Overview", "content": content}],
+                "qa_pairs": [],
+            }
+        )
+
+    def test_pre_ocr_duplicate_file_rejected_unless_allow_duplicate_enabled(self):
+        from fastapi.testclient import TestClient
+        from src.api import conn as api_conn
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            file_bytes = b"same exact file content"
+            staged = store.create_import(
+                "policy.txt", file_bytes, self._doc("REC-1", "Policy v1", "Body v1")
+            )
+            store.review(staged["id"], "approve", "reviewer-1")
+
+            fake_engine = Mock()
+            fake_engine.gateway = Mock()
+            with patch.object(api_conn, "upload_store", store), patch.object(
+                api_conn, "get_engine", return_value=fake_engine
+            ), patch.object(
+                api_conn,
+                "extract_dataset_document",
+                return_value=self._doc("REC-1", "Policy v2", "Body v2"),
+            ) as extract_mock:
+                client = TestClient(api_conn.app)
+
+                dup_single = client.post(
+                    "/datasets/imports",
+                    files={"file": ("policy.txt", file_bytes, "text/plain")},
+                    data={"category": "hr"},
+                )
+                self.assertEqual(dup_single.status_code, 409)
+                self.assertIn("Duplicate file", dup_single.json()["detail"])
+                extract_mock.assert_not_called()
+
+                dup_batch = client.post(
+                    "/datasets/imports/batch",
+                    files=[("files", ("policy.txt", file_bytes, "text/plain"))],
+                    data={"category": "hr"},
+                )
+                self.assertEqual(dup_batch.status_code, 200)
+                self.assertEqual(dup_batch.json()["failed"], 1)
+                self.assertEqual(dup_batch.json()["results"][0]["status_code"], 409)
+                extract_mock.assert_not_called()
+
+                allowed = client.post(
+                    "/datasets/imports",
+                    files={"file": ("policy.txt", file_bytes, "text/plain")},
+                    data={"category": "hr", "allow_duplicate": "true"},
+                )
+                self.assertEqual(allowed.status_code, 200)
+                extract_mock.assert_called_once()
+                self.assertIsNotNone(allowed.json()["current"])
+
+    def test_reextracting_pending_record_replaces_old_pending_and_cleans_artifact(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            first = store.create_import(
+                "draft1.pdf", b"%PDF-1.4 old", self._doc("REC-1", "Draft v1", "Old body")
+            )
+            old_dir = root / "uploads" / first["id"]
+            self.assertTrue(old_dir.exists())
+
+            second = store.create_import(
+                "draft2.pdf", b"%PDF-1.4 new", self._doc("REC-1", "Draft v2", "New body")
+            )
+            self.assertEqual(second["replaced_pending_count"], 1)
+            self.assertFalse(old_dir.exists())
+            pending = store.list_imports("pending")
+            self.assertEqual(len(pending), 1)
+            self.assertEqual(pending[0]["id"], second["id"])
+            self.assertEqual(pending[0]["extracted"]["title"], "Draft v2")
+            self.assertTrue(
+                any(
+                    ev["event"] == "replaced_pending"
+                    and ev["details"]["replaced_import_id"] == first["id"]
+                    for ev in store.list_audit_events()
+                )
+            )
+
+            # Approving updated record replaces existing approved value & file
+            store.review(second["id"], "approve", "reviewer-1")
+            third = store.create_import(
+                "draft2.pdf", b"%PDF-1.4 v3", self._doc("REC-1", "Draft v3", "Updated body")
+            )
+            store.review(third["id"], "approve", "reviewer-2")
+            text = (root / "dataset" / "record" / "hr" / "draft2.txt").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("Updated body", text)
+            self.assertNotIn("New body", text)
+
+    def test_review_ui_shows_replacement_warning_and_diff_for_existing_record(self):
+        from streamlit.testing.v1 import AppTest
+
+        existing_item = {
+            **UploadReviewQueueTests._sample_imports()[0],
+            "current": {
+                "record_key": "DOC-1",
+                "title": "Old Policy",
+                "category": "hr",
+                "sections": [{"heading": "Overview", "content": "Old body"}],
+                "qa_pairs": [],
+            },
+            "changes": [
+                {
+                    "field": "title",
+                    "before": "Old Policy",
+                    "after": "Policy One",
+                }
+            ],
+        }
+        app = AppTest.from_function(UploadReviewQueueTests._run_review_app)
+        app.session_state["pending_dataset_imports"] = [existing_item]
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            app.run()
+
+        self.assertTrue(
+            any("Will replace existing approved record" in w.value for w in app.warning)
+        )
+        all_md = "\n".join(m.value for m in app.markdown)
+        self.assertIn("Changes (old → new)", all_md)
+        self.assertIn("Old Policy", all_md)
+        self.assertIn("Policy One", all_md)
+        self.assertEqual(
+            app.checkbox(key="upload_allow_duplicate").label,
+            "Replace existing if duplicate file is uploaded",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

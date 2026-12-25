@@ -195,8 +195,13 @@ configured Gemini-compatible vision model:
    original language, diacritics/tone marks, and Vietnamese filenames are
    preserved end-to-end (including NFC normalization and UTF-8 / UTF-16 / CP1258
    text decoding).
-2. Matches the stable `record_key` against previously approved records.
-3. Produces field-level differences and stages the import in SQLite.
+2. Checks for exact duplicate files (by SHA-256 within the same category)
+   before calling OCR and returns HTTP `409` unless **Replace existing** is
+   enabled (`allow_duplicate=true`).
+3. Matches the stable `record_key` against pending and approved records:
+   re-extracting a pending record replaces the old pending draft automatically,
+   while matching an approved record computes field-level differences (`old → new`)
+   and displays a replacement warning in the review card before approval.
 4. Supports inline editing of staged extractions with Undo/Redo/Cancel/Save
    (`PUT /datasets/imports/{import_id}`) and single or batch approve/reject
    (`POST /datasets/imports/{import_id}/review`,

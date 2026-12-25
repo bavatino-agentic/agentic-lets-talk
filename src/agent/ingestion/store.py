@@ -338,6 +338,40 @@ class ManualUploadStore:
                 ),
             )
 
+    def find_duplicate_by_sha256(
+        self, content_sha256: str, category: str | None = None
+    ) -> dict | None:
+        if not content_sha256:
+            return None
+        target_category = (category or "").strip().casefold()
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM dataset_imports
+                WHERE content_sha256 = ? AND status IN ('pending', 'approved')
+                ORDER BY CASE status WHEN 'approved' THEN 0 ELSE 1 END, created_at DESC
+                """,
+                (content_sha256,),
+            ).fetchall()
+            for row in rows:
+                if target_category:
+                    try:
+                        extracted = json.loads(row["extracted_json"])
+                    except (TypeError, ValueError):
+                        continue
+                    row_category = str(extracted.get("category") or "").strip().casefold()
+                    if row_category != target_category:
+                        continue
+                if row["status"] == "approved":
+                    active = connection.execute(
+                        "SELECT 1 FROM approved_dataset_records WHERE import_id = ? LIMIT 1",
+                        (row["id"],),
+                    ).fetchone()
+                    if not active:
+                        continue
+                return self._serialize_import(row)
+        return None
+
     def create_import(
         self,
         filename: str,
@@ -354,8 +388,46 @@ class ManualUploadStore:
         original_path = target_dir / safe_name
         original_path.write_bytes(content)
         extracted = document.model_dump(mode="json")
+        target_category = str(extracted.get("category") or "").strip().casefold()
+        replaced_pending: list[tuple[str, str | None]] = []
 
         with self._connect() as connection:
+            pending_rows = connection.execute(
+                """
+                SELECT id, original_path, extracted_json
+                FROM dataset_imports
+                WHERE status = 'pending' AND record_key = ?
+                """,
+                (document.record_key,),
+            ).fetchall()
+            for pending_row in pending_rows:
+                try:
+                    pending_doc = json.loads(pending_row["extracted_json"])
+                except (TypeError, ValueError):
+                    continue
+                pending_category = (
+                    str(pending_doc.get("category") or "").strip().casefold()
+                )
+                if pending_category != target_category:
+                    continue
+                connection.execute(
+                    "DELETE FROM dataset_imports WHERE id = ?",
+                    (pending_row["id"],),
+                )
+                replaced_pending.append(
+                    (pending_row["id"], pending_row["original_path"])
+                )
+                self._audit_locked(
+                    connection,
+                    import_id,
+                    "replaced_pending",
+                    "system",
+                    {
+                        "replaced_import_id": pending_row["id"],
+                        "record_key": document.record_key,
+                    },
+                )
+
             row = connection.execute(
                 "SELECT document_json FROM approved_dataset_records WHERE record_key = ?",
                 (document.record_key,),
@@ -396,7 +468,12 @@ class ManualUploadStore:
                     "change_count": len(changes),
                 },
             )
-        return self.get_import(import_id)
+        for old_id, old_path in replaced_pending:
+            self._remove_upload_artifact(old_id, old_path)
+        result = self.get_import(import_id)
+        if result is not None:
+            result["replaced_pending_count"] = len(replaced_pending)
+        return result
 
     def list_imports(self, status: str | None = None) -> list[dict]:
         query = "SELECT * FROM dataset_imports"

@@ -279,11 +279,19 @@ def _build_extracting_status_html(
 
 
 def _extract_uploaded_files(
-    uploaded_files: list, upload_category: str, status_slot
+    uploaded_files: list,
+    upload_category: str,
+    status_slot,
+    allow_duplicate: bool | None = None,
 ) -> list[dict]:
     results: list[dict] = []
     total = len(uploaded_files)
     succeeded = False
+    effective_allow_duplicate = (
+        bool(st.session_state.get("upload_allow_duplicate", False))
+        if allow_duplicate is None
+        else bool(allow_duplicate)
+    )
     with status_slot.container():
         status_text = st.empty()
         for index, uploaded_file in enumerate(uploaded_files, start=1):
@@ -306,7 +314,12 @@ def _extract_uploaded_files(
                     outcome["response"] = requests.post(
                         f"{API_URL}/datasets/imports",
                         files={"file": (file_name, file_bytes, file_type)},
-                        data={"category": upload_category},
+                        data={
+                            "category": upload_category,
+                            "allow_duplicate": (
+                                "true" if effective_allow_duplicate else "false"
+                            ),
+                        },
                         timeout=180,
                     )
                 except requests.RequestException as exc:
@@ -444,6 +457,15 @@ def _render_staging_form():
                 key=f"dataset_upload_file_{file_nonce}",
             )
             or []
+        )
+        st.checkbox(
+            "Replace existing if duplicate file is uploaded",
+            key="upload_allow_duplicate",
+            value=False,
+            help=(
+                "Allow re-extracting a file that was already uploaded so you "
+                "can review and replace the previous record on approval."
+            ),
         )
         extract_label = (
             f"Extract ({len(uploaded_files)})"
@@ -837,8 +859,27 @@ def _render_extracted_record_details(selected: dict, reviewer: str = "") -> None
                 )
         return
 
-    st.markdown(f"**Title:** {extracted.get('title', '')}")
     record_name = selected.get("record_key") or extracted.get("record_key", "")
+    changes = selected.get("changes") or []
+    if selected.get("current"):
+        if changes:
+            st.warning(
+                f'Will replace existing approved record "{record_name}" '
+                f"({len(changes)} field change(s)) on approval."
+            )
+            st.markdown("**Changes (old → new)**")
+            for change in changes:
+                field = str(change.get("field") or "")
+                before = _preview_change_value(change.get("before"))
+                after = _preview_change_value(change.get("after"))
+                st.markdown(f"- **{field}:** `{before}` → `{after}`")
+        else:
+            st.warning(
+                f'Matches existing approved record "{record_name}" '
+                "with no content differences."
+            )
+
+    st.markdown(f"**Title:** {extracted.get('title', '')}")
     if record_name:
         st.markdown(f"**Record:** {record_name}")
     st.markdown(f"**Category:** {extracted.get('category', '')}")
@@ -862,6 +903,15 @@ def _render_extracted_record_details(selected: dict, reviewer: str = "") -> None
             st.markdown(f"**Question {index}:** {question}{suffix}")
 
 
+def _preview_change_value(value, limit: int = 160) -> str:
+    if value is None or value == "" or value == []:
+        return "(empty)"
+    text = str(value).replace("\n", " ").strip()
+    if len(text) > limit:
+        return f"{text[:limit].rstrip()}…"
+    return text
+
+
 def _render_review_queue(review_slot) -> None:
     pending_imports = st.session_state.get("pending_dataset_imports", [])
     if not pending_imports:
@@ -881,9 +931,14 @@ def _render_review_queue(review_slot) -> None:
                 "editing"
             )
         )
+        expander_label = (
+            "Extracted record (replaces existing)"
+            if selected.get("current")
+            else "Extracted record"
+        )
         with review_slot.container(key=f"upload_review_card_{selected['id']}"):
             with st.expander(
-                "Extracted record",
+                expander_label,
                 expanded=is_editing
                 or bool(
                     st.session_state.get(_expander_open_key(selected["id"]), False)
@@ -978,8 +1033,13 @@ def _render_review_queue(review_slot) -> None:
                     or item["extracted"].get("title")
                     or item["id"]
                 )
+                item_label = (
+                    f"Extracted record — {label} — replaces existing"
+                    if item.get("current")
+                    else f"Extracted record — {label}"
+                )
                 with st.expander(
-                    f"Extracted record — {label}",
+                    item_label,
                     expanded=item_editing
                     or bool(
                         st.session_state.get(_expander_open_key(item["id"]), False)
