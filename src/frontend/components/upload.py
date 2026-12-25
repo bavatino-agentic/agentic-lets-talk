@@ -309,7 +309,7 @@ def _extract_uploaded_files(
                         f"{API_URL}/datasets/imports",
                         files={"file": (file_name, file_bytes, file_type)},
                         data={"category": upload_category},
-                        timeout=180,
+                        timeout=600,
                     )
                 except requests.RequestException as exc:
                     outcome["error"] = exc
@@ -317,12 +317,13 @@ def _extract_uploaded_files(
             worker = threading.Thread(target=_post_upload, daemon=True)
             started_at = time.monotonic()
             worker.start()
+            tau = max(12.0, min(90.0, len(file_bytes) / (150 * 1024)))
             while worker.is_alive():
                 worker.join(timeout=0.2)
                 if not worker.is_alive():
                     break
                 in_flight = min(
-                    0.95, 1.0 - math.exp(-(time.monotonic() - started_at) / 12.0)
+                    0.95, 1.0 - math.exp(-(time.monotonic() - started_at) / tau)
                 )
                 pct = min(
                     99,
@@ -342,10 +343,16 @@ def _extract_uploaded_files(
                 issue_logger.error(
                     "Dataset upload request failed: %s", type(exc).__name__
                 )
+                error_msg = (
+                    "Extraction timed out while processing this document. "
+                    "Try again or split very large PDFs into smaller parts."
+                    if isinstance(exc, requests.Timeout)
+                    else "Unable to reach the dataset import service."
+                )
                 results.append(
                     {
                         "filename": file_name,
-                        "error": "Unable to reach the dataset import service.",
+                        "error": error_msg,
                     }
                 )
             else:

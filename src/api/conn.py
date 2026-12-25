@@ -346,7 +346,8 @@ async def _stage_uploaded_file(
             )
 
     try:
-        extracted = extract_dataset_document(
+        extracted = await asyncio.to_thread(
+            extract_dataset_document,
             get_engine().gateway,
             file.filename or "upload",
             media_type,

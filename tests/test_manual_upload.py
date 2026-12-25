@@ -3120,5 +3120,160 @@ class TableExtractionAndLearningTests(unittest.TestCase):
             self.assertIn("- Reference table format", refreshed)
 
 
+class LargePdfChunkingTests(unittest.TestCase):
+    @staticmethod
+    def _make_pdf(num_pages: int) -> bytes:
+        import io
+        from pypdf import PdfWriter
+
+        writer = PdfWriter()
+        for _ in range(num_pages):
+            writer.add_blank_page(width=200, height=200)
+        buf = io.BytesIO()
+        writer.write(buf)
+        return buf.getvalue()
+
+    def test_split_pdf_chunks_batches_large_pdfs_and_skips_small(self):
+        from src.agent.ingestion.ocr import _split_pdf_chunks
+
+        small_pdf = self._make_pdf(3)
+        self.assertIsNone(_split_pdf_chunks(small_pdf))
+
+        large_pdf = self._make_pdf(12)
+        chunks = _split_pdf_chunks(large_pdf)
+        self.assertIsNotNone(chunks)
+        ranges = [(start, end) for start, end, _ in chunks]
+        self.assertEqual(ranges, [(1, 5), (6, 10), (11, 12)])
+        self.assertTrue(all(data.startswith(b"%PDF") for _, _, data in chunks))
+
+    def test_extract_dataset_document_chunks_merges_and_skips_empty_chunk(self):
+        from src.agent.ingestion.ocr import extract_dataset_document
+
+        pdf_bytes = self._make_pdf(12)
+
+        def _fake_complete(**kwargs):
+            user_parts = kwargs["messages"][1]["content"]
+            header = user_parts[0]["text"]
+            if "pages 1-5 of 12" in header:
+                payload = {
+                    "record_key": "PNG_2025",
+                    "title": "Annual Report 2025",
+                    "category": "png-finance-2025",
+                    "effective_date": "2025-12-31",
+                    "summary": "Consolidated financial statements.",
+                    "sections": [
+                        {"heading": "Balance Sheet", "content": "Part 1 rows."},
+                        {"heading": "Income Statement", "content": "Revenue 100."},
+                    ],
+                    "qa_pairs": [{"question": "Q1?", "answer": "A1"}],
+                }
+            elif "pages 6-10 of 12" in header:
+                payload = {
+                    "record_key": "annual_report",
+                    "title": "Annual Report 2025",
+                    "category": "png-finance-2025",
+                    "effective_date": None,
+                    "summary": "",
+                    "sections": [],
+                    "qa_pairs": [],
+                }
+            else:
+                payload = {
+                    "record_key": "annual_report",
+                    "title": "Annual Report 2025",
+                    "category": "png-finance-2025",
+                    "effective_date": None,
+                    "summary": "",
+                    "sections": [
+                        {"heading": "Income Statement", "content": "Net profit 40."},
+                        {"heading": "Cash Flow", "content": "Operating cash 55."},
+                    ],
+                    "qa_pairs": [
+                        {"question": "Q1?", "answer": "A1"},
+                        {"question": "Q2?", "answer": "A2"},
+                    ],
+                }
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        finish_reason="stop",
+                        message=SimpleNamespace(content=json.dumps(payload)),
+                    )
+                ]
+            )
+
+        gateway = Mock()
+        gateway.complete.side_effect = _fake_complete
+        merged = extract_dataset_document(
+            gateway,
+            "annual_report.pdf",
+            "application/pdf",
+            pdf_bytes,
+            "png-finance-2025",
+        )
+        self.assertEqual(merged.record_key, "PNG_2025")
+        self.assertEqual(merged.effective_date, "2025-12-31")
+        self.assertEqual(merged.category, "png-finance-2025")
+        self.assertEqual(
+            [s.heading for s in merged.sections],
+            ["Balance Sheet", "Income Statement", "Cash Flow"],
+        )
+        self.assertEqual(
+            merged.sections[1].content, "Revenue 100.\n\nNet profit 40."
+        )
+        self.assertEqual(
+            [(q.question, q.answer) for q in merged.qa_pairs],
+            [("Q1?", "A1"), ("Q2?", "A2")],
+        )
+
+    def test_extract_uploaded_files_reports_timeout_distinctly(self):
+        import requests
+        from src.frontend.components.upload import _extract_uploaded_files
+
+        class _FakeFile:
+            name = "big.pdf"
+            type = "application/pdf"
+
+            def getvalue(self):
+                return b"%PDF-1.4 fake"
+
+        class _FakeSlot:
+            def __enter__(self):
+                return self
+
+            def __exit__(self, *_):
+                return False
+
+            def container(self):
+                return self
+
+            def empty(self):
+                return self
+
+            def markdown(self, *args, **kwargs):
+                return None
+
+        with patch(
+            "src.frontend.components.upload.requests.post",
+            side_effect=requests.ReadTimeout("timed out"),
+        ):
+            timeout_results = _extract_uploaded_files(
+                [_FakeFile()], "png-finance-2025", _FakeSlot()
+            )
+        self.assertIn("timed out", timeout_results[0]["error"].lower())
+
+        with patch(
+            "src.frontend.components.upload.requests.post",
+            side_effect=requests.ConnectionError("refused"),
+        ):
+            conn_results = _extract_uploaded_files(
+                [_FakeFile()], "png-finance-2025", _FakeSlot()
+            )
+        self.assertEqual(
+            conn_results[0]["error"],
+            "Unable to reach the dataset import service.",
+        )
+
+
 if __name__ == "__main__":
     unittest.main()

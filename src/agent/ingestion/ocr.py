@@ -1,9 +1,11 @@
 """Gemini vision OCR with schema-constrained dataset extraction."""
 
 import base64
+import io
 import json
 import re
 import unicodedata
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -99,6 +101,132 @@ TEXT_MEDIA_TYPES = {"text/plain", "text/csv", "text/markdown"}
 MAX_TEXT_INPUT = 120_000
 _CORE_KEYS = {"record_key", "title", "sections", "qa_pairs", "summary"}
 _TABLE_SEP_CELL_PATTERN = re.compile(r"^:?-{3,}:?$")
+_PDF_CHUNK_MAX_PAGES = 5
+_PDF_CHUNK_TRIGGER_PAGES = 6
+_PDF_CHUNK_TRIGGER_BYTES = 2 * 1024 * 1024
+_PDF_CHUNK_MAX_WORKERS = 3
+
+
+def _split_pdf_chunks(
+    content: bytes, max_pages: int = _PDF_CHUNK_MAX_PAGES
+) -> list[tuple[int, int, bytes]] | None:
+    """Split a large or multi-page PDF into page-batch PDF byte chunks."""
+    try:
+        from pypdf import PdfReader, PdfWriter
+    except ImportError:
+        return None
+    try:
+        reader = PdfReader(io.BytesIO(content))
+        total_pages = len(reader.pages)
+    except Exception:
+        return None
+    should_chunk = total_pages > _PDF_CHUNK_TRIGGER_PAGES or (
+        total_pages > 2 and len(content) > _PDF_CHUNK_TRIGGER_BYTES
+    )
+    if not should_chunk:
+        return None
+    step = max(1, max_pages)
+    chunks: list[tuple[int, int, bytes]] = []
+    for start_idx in range(0, total_pages, step):
+        end_idx = min(start_idx + step, total_pages)
+        writer = PdfWriter()
+        for page_idx in range(start_idx, end_idx):
+            writer.add_page(reader.pages[page_idx])
+        buffer = io.BytesIO()
+        writer.write(buffer)
+        chunks.append((start_idx + 1, end_idx, buffer.getvalue()))
+    return chunks
+
+
+def _merge_chunk_documents(
+    chunk_docs: list[ExtractedDatasetDocument],
+    filename: str,
+    category: str,
+) -> ExtractedDatasetDocument:
+    """Deterministically merge per-chunk OCR results in page order."""
+    stem = _normalize_unicode(Path(filename).stem).strip() or "upload"
+    stem_cf = stem.casefold()
+    record_key = chunk_docs[0].record_key
+    for doc in chunk_docs:
+        candidate = doc.record_key.strip()
+        if candidate and candidate.casefold() != stem_cf:
+            record_key = candidate
+            break
+    title = chunk_docs[0].title
+    effective_date = next(
+        (doc.effective_date for doc in chunk_docs if doc.effective_date),
+        None,
+    )
+    summary = next(
+        (doc.summary for doc in chunk_docs if (doc.summary or "").strip()),
+        "",
+    )
+
+    merged_raw: list[dict] = []
+    for doc in chunk_docs:
+        for sec in doc.sections:
+            heading = sec.heading.strip()
+            content = sec.content.strip()
+            if not content:
+                continue
+            if (
+                merged_raw
+                and merged_raw[-1]["heading"].strip().casefold() == heading.casefold()
+            ):
+                combined = f"{merged_raw[-1]['content']}\n\n{content}"
+                merged_raw[-1]["content"] = _normalize_markdown_tables(combined)
+            else:
+                merged_raw.append({"heading": heading, "content": content})
+
+    final_sections: list[dict] = []
+    for item in merged_raw:
+        base_heading = item["heading"][:200]
+        parts = _split_text_chunks(item["content"], 20000)
+        for part_idx, part in enumerate(parts, start=1):
+            if len(parts) > 1:
+                suffix = f" (part {part_idx})"
+                part_heading = f"{base_heading[:200 - len(suffix)]}{suffix}"
+            else:
+                part_heading = base_heading
+            if len(final_sections) < 99 or (
+                len(final_sections) == 99 and len(parts) == part_idx
+            ):
+                final_sections.append({"heading": part_heading, "content": part})
+            elif len(final_sections) < 100:
+                final_sections.append({"heading": part_heading, "content": part})
+            else:
+                last = final_sections[-1]
+                candidate = f"{last['content']}\n\n{part}"
+                if len(candidate) <= 20000:
+                    last["content"] = candidate
+                else:
+                    last["content"] = candidate[:20000]
+
+    qa_pairs: list[dict] = []
+    seen_qa: set[tuple[str, str]] = set()
+    for doc in chunk_docs:
+        for pair in doc.qa_pairs:
+            key = (pair.question.strip(), pair.answer.strip())
+            if not key[0] or key in seen_qa:
+                continue
+            seen_qa.add(key)
+            qa_pairs.append({"question": key[0], "answer": key[1]})
+            if len(qa_pairs) >= 500:
+                break
+        if len(qa_pairs) >= 500:
+            break
+
+    return ExtractedDatasetDocument.model_validate(
+        {
+            "record_key": record_key[:200],
+            "title": title[:300],
+            "category": category,
+            "effective_date": effective_date,
+            "summary": summary,
+            "sections": final_sections,
+            "qa_pairs": qa_pairs,
+        }
+    )
 
 
 def _split_pipe_cells(line: str) -> list[str]:
@@ -496,17 +624,17 @@ def _build_retry_user_content(
     return [*user_content, {"type": "text", "text": retry_reminder}]
 
 
-def extract_dataset_document(
+def _extract_single_document(
     gateway,
     filename: str,
     media_type: str,
     content: bytes,
     category: str,
+    system_prompt: str,
+    user_prompt_template: str,
+    retry_reminder: str,
+    page_range_note: str | None = None,
 ) -> ExtractedDatasetDocument:
-    """Extract a document into structured body sections and Q&A pairs."""
-    system_prompt, user_prompt_template, retry_reminder = load_extraction_prompt(
-        category=category
-    )
     prompt = user_prompt_template.replace("{category}", repr(category))
     if media_type in TEXT_MEDIA_TYPES or filename.lower().endswith(
         (".txt", ".csv", ".md")
@@ -514,11 +642,16 @@ def extract_dataset_document(
         source_text = _decode_text_upload(content)
         if len(source_text) > MAX_TEXT_INPUT:
             raise ValueError("The uploaded text exceeds the extraction limit.")
-        user_content: str | list[dict] = f"{prompt}\n\nFilename: {filename}\n\n{source_text}"
+        user_content: str | list[dict] = (
+            f"{prompt}\n\nFilename: {filename}\n\n{source_text}"
+        )
     else:
+        header_text = f"{prompt}\n\nFilename: {filename}"
+        if page_range_note:
+            header_text = f"{header_text}\n{page_range_note}"
         encoded = base64.b64encode(content).decode("ascii")
         user_content = [
-            {"type": "text", "text": f"{prompt}\n\nFilename: {filename}"},
+            {"type": "text", "text": header_text},
             {
                 "type": "image_url",
                 "image_url": {
@@ -590,6 +723,74 @@ def extract_dataset_document(
     raise ValueError(
         f"Gemini extraction did not match the dataset schema ({last_reason})."
     ) from last_exc
+
+
+def extract_dataset_document(
+    gateway,
+    filename: str,
+    media_type: str,
+    content: bytes,
+    category: str,
+) -> ExtractedDatasetDocument:
+    """Extract a document into structured body sections and Q&A pairs."""
+    system_prompt, user_prompt_template, retry_reminder = load_extraction_prompt(
+        category=category
+    )
+    if media_type == "application/pdf" or filename.lower().endswith(".pdf"):
+        chunks = _split_pdf_chunks(content)
+        if chunks and len(chunks) > 1:
+            total_pages = chunks[-1][1]
+            issue_logger.info(
+                "Splitting large PDF %s (%d pages, %.1f MB) into %d chunk(s)",
+                filename,
+                total_pages,
+                len(content) / (1024 * 1024),
+                len(chunks),
+            )
+
+            def _run_chunk(entry: tuple[int, int, bytes]) -> ExtractedDatasetDocument | None:
+                start_page, end_page, chunk_bytes = entry
+                note = (
+                    f"Page range: pages {start_page}-{end_page} of {total_pages}. "
+                    "Extract ALL body content, tables, and Q&A from these pages verbatim."
+                )
+                try:
+                    return _extract_single_document(
+                        gateway,
+                        filename,
+                        media_type,
+                        chunk_bytes,
+                        category,
+                        system_prompt,
+                        user_prompt_template,
+                        retry_reminder,
+                        page_range_note=note,
+                    )
+                except ValueError as exc:
+                    if isinstance(exc.__cause__, EmptyDocumentExtractionError) or (
+                        "No extractable content" in str(exc)
+                    ):
+                        return None
+                    raise
+
+            max_workers = min(_PDF_CHUNK_MAX_WORKERS, len(chunks))
+            with ThreadPoolExecutor(max_workers=max_workers) as executor:
+                ordered_results = list(executor.map(_run_chunk, chunks))
+            chunk_docs = [doc for doc in ordered_results if doc is not None]
+            if not chunk_docs:
+                raise ValueError("No extractable content found in this document.")
+            return _merge_chunk_documents(chunk_docs, filename, category)
+
+    return _extract_single_document(
+        gateway,
+        filename,
+        media_type,
+        content,
+        category,
+        system_prompt,
+        user_prompt_template,
+        retry_reminder,
+    )
 
 
 def _strip_json_fence(value: str) -> str:
