@@ -18,6 +18,9 @@ from typing import Iterator
 from src.agent.issue_logging import get_issue_logger
 from src.agent.ingestion.ocr import ExtractedDatasetDocument
 from src.agent.rag.prompts import (
+    _LEARNED_END,
+    _LEARNED_START,
+    build_category_guidance,
     category_extraction_prompt_path,
     upsert_category_extraction_prompt,
 )
@@ -302,13 +305,26 @@ class ManualUploadStore:
         created: list[Path] = []
         for slug, docs in grouped.items():
             path = category_extraction_prompt_path(slug, prompts_dir=self.prompts_dir)
-            if path is None or path.is_file():
+            if path is None:
                 continue
+            instructions = grouped_instructions.get(slug)
+            if path.is_file():
+                expected_block = (
+                    f"{_LEARNED_START}\n"
+                    f"{build_category_guidance(slug, docs, reviewer_instructions=instructions)}\n"
+                    f"{_LEARNED_END}"
+                )
+                try:
+                    existing_text = path.read_text(encoding="utf-8")
+                except OSError:
+                    existing_text = ""
+                if expected_block in existing_text:
+                    continue
             updated = upsert_category_extraction_prompt(
                 slug,
                 docs,
                 prompts_dir=self.prompts_dir,
-                reviewer_instructions=grouped_instructions.get(slug),
+                reviewer_instructions=instructions,
             )
             if updated is not None:
                 created.append(updated)
@@ -1337,6 +1353,21 @@ class ManualUploadStore:
                 """,
                 (expected_str, row["id"], expected_str),
             )
+
+        root = self.upload_dir.resolve()
+        if root.is_dir():
+            dirs = sorted(
+                (entry for entry in root.rglob("*") if entry.is_dir()),
+                key=lambda path: len(path.parts),
+                reverse=True,
+            )
+            for directory in dirs:
+                try:
+                    resolved_dir = directory.resolve()
+                    if root in resolved_dir.parents and not any(directory.iterdir()):
+                        directory.rmdir()
+                except OSError:
+                    continue
 
     @staticmethod
     def _write_dataset_document(document: dict, output_path: Path) -> Path:

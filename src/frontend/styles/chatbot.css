@@ -807,6 +807,62 @@ body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stExpander
     box-shadow: 0 0 0 3px rgba(56, 189, 248, 0.14) !important;
 }
 
+[data-testid="stCheckbox"] label,
+[data-testid="stCheckbox"] [data-testid="stWidgetLabel"] p {
+    color: var(--text) !important;
+}
+
+[data-testid="stCheckbox"] input[type="checkbox"] {
+    accent-color: var(--brand-purple) !important;
+}
+
+[data-testid="stCheckbox"] label[data-baseweb="checkbox"] > span:first-of-type {
+    border-color: var(--control-border) !important;
+    background-color: var(--surface) !important;
+    border-radius: 5px !important;
+    transition: background-color 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
+}
+
+[data-testid="stCheckbox"] label[data-baseweb="checkbox"]:hover > span:first-of-type {
+    border-color: var(--brand-purple) !important;
+}
+
+[data-testid="stCheckbox"] label[data-baseweb="checkbox"]:has(input:checked) > span:first-of-type {
+    background-color: var(--brand-purple) !important;
+    border-color: var(--brand-purple) !important;
+    color: var(--on-accent) !important;
+}
+
+[data-testid="stCheckbox"] label[data-baseweb="checkbox"]:has(input:checked):hover > span:first-of-type {
+    background-color: var(--brand-purple-hover) !important;
+    border-color: var(--brand-purple-hover) !important;
+}
+
+[data-testid="stCheckbox"] label[data-baseweb="checkbox"]:has(input:focus-visible) > span:first-of-type {
+    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.22) !important;
+}
+
+[data-testid="stCheckbox"] label[data-baseweb="checkbox"]:has(input:disabled) > span:first-of-type {
+    border-color: var(--line) !important;
+    background-color: var(--canvas) !important;
+    opacity: 0.65 !important;
+}
+
+[data-testid="stCheckbox"] [data-testid="stTooltipIcon"] button,
+[data-testid="stCheckbox"] [data-testid="stTooltipHoverTarget"] button {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: var(--muted) !important;
+}
+
+[data-testid="stCheckbox"] [data-testid="stTooltipIcon"] button:hover,
+[data-testid="stCheckbox"] [data-testid="stTooltipHoverTarget"] button:hover {
+    background: transparent !important;
+    border: 0 !important;
+    color: var(--brand-purple) !important;
+}
+
 .st-key-upload_primary_actions,
 [class*="st-key-upload_review_actions"] {
     display: grid !important;
@@ -3205,6 +3261,65 @@ body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stLinkButt
 body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stLinkButton"] a:focus-visible *,
 body[data-theme="dark"] [data-testid="stLinkButton"] a:hover *,
 body[data-theme="dark"] [data-testid="stLinkButton"] a:focus-visible * {
+    color: var(--brand-purple) !important;
+}
+
+body[data-theme="dark"] [data-testid="stCheckbox"] label,
+body[data-theme="dark"] [data-testid="stCheckbox"] [data-testid="stWidgetLabel"] p {
+    color: var(--text) !important;
+}
+
+body[data-theme="dark"] [data-testid="stCheckbox"] input[type="checkbox"] {
+    accent-color: var(--brand-purple-hover) !important;
+}
+
+body[data-theme="dark"] [data-testid="stCheckbox"] label[data-baseweb="checkbox"] > span:first-of-type {
+    border-color: var(--dark-border-hover) !important;
+    background-color: var(--surface-raised) !important;
+}
+
+body[data-theme="dark"] [data-testid="stCheckbox"] label[data-baseweb="checkbox"]:hover > span:first-of-type {
+    border-color: var(--brand-purple) !important;
+    background-color: var(--dark-surface-mid) !important;
+}
+
+body[data-theme="dark"] [data-testid="stCheckbox"] label[data-baseweb="checkbox"]:has(input:checked) > span:first-of-type {
+    background-color: var(--brand-purple-hover) !important;
+    border-color: var(--brand-purple) !important;
+    color: var(--on-accent) !important;
+}
+
+body[data-theme="dark"] [data-testid="stCheckbox"] label[data-baseweb="checkbox"]:has(input:checked):hover > span:first-of-type {
+    background-color: var(--brand-purple) !important;
+    border-color: var(--brand-purple) !important;
+}
+
+body[data-theme="dark"] [data-testid="stCheckbox"] label[data-baseweb="checkbox"]:has(input:focus-visible) > span:first-of-type {
+    box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.28) !important;
+}
+
+body[data-theme="dark"] [data-testid="stCheckbox"] label[data-baseweb="checkbox"]:has(input:disabled) > span:first-of-type {
+    border-color: var(--dark-border-disabled) !important;
+    background-color: var(--dark-surface-disabled) !important;
+    opacity: 1 !important;
+}
+
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stCheckbox"] [data-testid="stTooltipIcon"] button,
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stCheckbox"] [data-testid="stTooltipHoverTarget"] button,
+body[data-theme="dark"] [data-testid="stCheckbox"] [data-testid="stTooltipIcon"] button,
+body[data-theme="dark"] [data-testid="stCheckbox"] [data-testid="stTooltipHoverTarget"] button {
+    background: transparent !important;
+    border: 0 !important;
+    box-shadow: none !important;
+    color: var(--muted) !important;
+}
+
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stCheckbox"] [data-testid="stTooltipIcon"] button:hover,
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stCheckbox"] [data-testid="stTooltipHoverTarget"] button:hover,
+body[data-theme="dark"] [data-testid="stCheckbox"] [data-testid="stTooltipIcon"] button:hover,
+body[data-theme="dark"] [data-testid="stCheckbox"] [data-testid="stTooltipHoverTarget"] button:hover {
+    background: transparent !important;
+    border: 0 !important;
     color: var(--brand-purple) !important;
 }
 

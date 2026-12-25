@@ -288,7 +288,7 @@ def _extract_uploaded_files(
     total = len(uploaded_files)
     succeeded = False
     effective_allow_duplicate = (
-        bool(st.session_state.get("upload_allow_duplicate", False))
+        bool(st.session_state.get("upload_allow_duplicate", True))
         if allow_duplicate is None
         else bool(allow_duplicate)
     )
@@ -461,7 +461,7 @@ def _render_staging_form():
         st.checkbox(
             "Replace existing if duplicate file is uploaded",
             key="upload_allow_duplicate",
-            value=False,
+            value=True,
             help=(
                 "Allow re-extracting a file that was already uploaded so you "
                 "can review and replace the previous record on approval."

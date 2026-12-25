@@ -964,6 +964,28 @@ class ManualUploadStoreTests(unittest.TestCase):
             self.assertFalse(orphan_dir.exists())
             self.assertTrue(expected_path.is_file())
 
+            # Leftover empty <timestamp><hash> folders are pruned on initialization
+            stale_empty = root / "uploads" / "finance-group" / "20261220080000deadbeef1234"
+            stale_empty.mkdir(parents=True)
+            restarted_store = ManualUploadStore(*paths)
+            self.assertFalse(stale_empty.exists())
+            self.assertTrue(expected_path.is_file())
+
+            # Superseding an approved record removes both old file and its <timestamp><hash> folder
+            replacement = restarted_store.create_import(
+                "sample-v2.pdf",
+                b"%PDF-1.4 v2",
+                self._document("Updated body.").model_copy(
+                    update={"record_key": "FIN-1", "category": "Finance Group"}
+                ),
+            )
+            replacement_dir = Path(restarted_store.get_import_file(replacement["id"])["original_path"]).parent
+            self.assertTrue(replacement_dir.is_dir())
+            restarted_store.review(replacement["id"], "approve", "reviewer-2")
+            self.assertFalse(expected_path.exists())
+            self.assertFalse(expected_path.parent.exists())
+            self.assertTrue(replacement_dir.is_dir())
+
     @staticmethod
     def _document(content):
         from src.agent.ingestion.ocr import ExtractedDatasetDocument
@@ -2835,7 +2857,7 @@ class DuplicateUploadHandlingTests(unittest.TestCase):
                 dup_single = client.post(
                     "/datasets/imports",
                     files={"file": ("policy.txt", file_bytes, "text/plain")},
-                    data={"category": "hr"},
+                    data={"category": "hr", "allow_duplicate": "false"},
                 )
                 self.assertEqual(dup_single.status_code, 409)
                 self.assertIn("Duplicate file", dup_single.json()["detail"])
@@ -2844,7 +2866,7 @@ class DuplicateUploadHandlingTests(unittest.TestCase):
                 dup_batch = client.post(
                     "/datasets/imports/batch",
                     files=[("files", ("policy.txt", file_bytes, "text/plain"))],
-                    data={"category": "hr"},
+                    data={"category": "hr", "allow_duplicate": "false"},
                 )
                 self.assertEqual(dup_batch.status_code, 200)
                 self.assertEqual(dup_batch.json()["failed"], 1)
@@ -2854,7 +2876,7 @@ class DuplicateUploadHandlingTests(unittest.TestCase):
                 allowed = client.post(
                     "/datasets/imports",
                     files={"file": ("policy.txt", file_bytes, "text/plain")},
-                    data={"category": "hr", "allow_duplicate": "true"},
+                    data={"category": "hr"},
                 )
                 self.assertEqual(allowed.status_code, 200)
                 extract_mock.assert_called_once()
@@ -2943,6 +2965,163 @@ class DuplicateUploadHandlingTests(unittest.TestCase):
             app.checkbox(key="upload_allow_duplicate").label,
             "Replace existing if duplicate file is uploaded",
         )
+        self.assertTrue(app.checkbox(key="upload_allow_duplicate").value)
+
+
+class TableExtractionAndLearningTests(unittest.TestCase):
+    def test_normalize_markdown_tables_converts_raw_pipe_rows_and_preserves_prose(self):
+        from src.agent.ingestion.ocr import (
+            _normalize_extracted_payload,
+            _normalize_markdown_tables,
+        )
+
+        raw = (
+            "BÁO CÁO TÀI CHÍNH\n"
+            "Đơn vị tính: VND\n\n"
+            "CHỈ TIÊU | Mã số | Thuyết minh | Năm nay | Năm trước\n"
+            "I. Lưu chuyển tiền từ hoạt động kinh doanh\n"
+            "1. Doanh thu | 01 | VI.1 | 91.129 | 94.233\n"
+            "2. Các khoản giảm trừ | 02 | | | \n"
+            "Trong đó: chi phí lãi vay | 23 | | 95.114 | 174.368\n\n"
+            "II. Lưu chuyển tiền từ hoạt động đầu tư\n"
+            "3. Tiền chi mua sắm | 21 | V.9 | (619) | (3.695)\n\n"
+            "Người lập: Trịnh Nguyễn Lâm Tuyền\n"
+            "Tổng Giám đốc: Trần Phước Thiện Hoàng\n\n"
+            "```\n"
+            "col1 | col2 | col3\n"
+            "a | b | c\n"
+            "```"
+        )
+        normalized = _normalize_markdown_tables(raw)
+        lines = normalized.splitlines()
+
+        self.assertIn("| CHỈ TIÊU | Mã số | Thuyết minh | Năm nay | Năm trước |", lines)
+        self.assertIn("| --- | --- | --- | --- | --- |", lines)
+        self.assertIn("| I. Lưu chuyển tiền từ hoạt động kinh doanh |  |  |  |  |", lines)
+        self.assertIn("| 1. Doanh thu | 01 | VI.1 | 91.129 | 94.233 |", lines)
+        self.assertIn("| 2. Các khoản giảm trừ | 02 |  |  |  |", lines)
+        self.assertIn("| Trong đó: chi phí lãi vay | 23 |  | 95.114 | 174.368 |", lines)
+        self.assertIn("| II. Lưu chuyển tiền từ hoạt động đầu tư |  |  |  |  |", lines)
+        self.assertIn("| 3. Tiền chi mua sắm | 21 | V.9 | (619) | (3.695) |", lines)
+        # Signature lines stay outside table
+        self.assertIn("Người lập: Trịnh Nguyễn Lâm Tuyền", lines)
+        self.assertIn("Tổng Giám đốc: Trần Phước Thiện Hoàng", lines)
+        # Fenced code block stays untouched
+        self.assertIn("col1 | col2 | col3", lines)
+        self.assertIn("a | b | c", lines)
+
+        payload = _normalize_extracted_payload(
+            {
+                "record_key": "BC-5",
+                "title": "Report",
+                "category": "png-group",
+                "effective_date": "2025-12-31",
+                "summary": "",
+                "sections": [{"heading": "KQKD", "content": raw}],
+                "qa_pairs": [],
+            },
+            "report.pdf",
+            "png-group",
+        )
+        self.assertIn("| --- | --- | --- | --- | --- |", payload["sections"][0]["content"])
+
+    def test_category_guidance_learns_tables_and_reference_excerpt(self):
+        from src.agent.rag.prompts import build_category_guidance
+
+        doc = {
+            "record_key": "PNG_Baocaotaichinh_4",
+            "title": "Bảng cân đối kế toán",
+            "category": "png-group",
+            "effective_date": "2025-12-31",
+            "summary": "Báo cáo tài chính hợp nhất.",
+            "sections": [
+                {
+                    "heading": "BẢNG CÂN ĐỐI KẾ TOÁN",
+                    "content": (
+                        "Đơn vị tính: VND\n\n"
+                        "| CHỈ TIÊU | Mã số | Thuyết minh | Số cuối năm | Số đầu năm |\n"
+                        "| --- | --- | --- | --- | --- |\n"
+                        "| I. Tiền | 110 | V.1 | 6.233 | 11.118 |\n"
+                        "| 1. Doanh thu | 01 | VI.1 | 91.129 | 94.233 |\n"
+                        "| 2. Giảm trừ | 02 | | | |\n"
+                    ),
+                }
+            ],
+            "qa_pairs": [],
+        }
+        guidance = build_category_guidance(
+            "png-group",
+            [doc],
+            reviewer_instructions=[
+                {"instruction": "Learn this standard", "document": doc}
+            ],
+        )
+        self.assertIn("- tables: Format tabular data as valid GitHub-Flavored Markdown tables", guidance)
+        self.assertIn("| CHỈ TIÊU | Mã số | Thuyết minh | Số cuối năm | Số đầu năm |", guidance)
+        self.assertIn("- Reference table format", guidance)
+        self.assertIn("  | --- | --- | --- | --- | --- |", guidance)
+        self.assertIn("  | 2. Giảm trừ | 02 |  |  |  |", guidance)
+
+    def test_sync_missing_category_prompts_refreshes_stale_learned_block_preserving_notes(self):
+        from src.agent.ingestion.ocr import ExtractedDatasetDocument
+        from src.agent.rag.prompts import _LEARNED_END, _LEARNED_START
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            prompts_dir = root / "prompts"
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+                prompts_dir=prompts_dir,
+            )
+            doc = ExtractedDatasetDocument.model_validate(
+                {
+                    "record_key": "FIN-1",
+                    "title": "Balance Sheet",
+                    "category": "png-group",
+                    "effective_date": "2025-12-31",
+                    "summary": "Summary.",
+                    "sections": [
+                        {
+                            "heading": "Balance Sheet",
+                            "content": (
+                                "| ITEM | Code | Amount |\n"
+                                "| --- | --- | --- |\n"
+                                "| Cash | 110 | 100 |\n"
+                            ),
+                        }
+                    ],
+                    "qa_pairs": [],
+                }
+            )
+            staged = store.create_import("bs.pdf", b"%PDF", doc)
+            store.review(staged["id"], "approve", "reviewer-1", "Learn this standard")
+
+            cat_path = prompts_dir / "cooking" / "png-group.txt"
+            original = cat_path.read_text(encoding="utf-8")
+            self.assertIn("- tables:", original)
+
+            # Corrupt/age the learned block and add a manual note outside markers
+            start_idx = original.index(_LEARNED_START)
+            end_idx = original.index(_LEARNED_END) + len(_LEARNED_END)
+            stale = (
+                original[:start_idx].replace(
+                    "[SYSTEM]\n", "[SYSTEM]\nKeep manual note.\n", 1
+                )
+                + f"{_LEARNED_START}\nStale guidance.\n{_LEARNED_END}"
+                + original[end_idx:]
+            )
+            cat_path.write_text(stale, encoding="utf-8")
+
+            updated = store.sync_missing_category_prompts()
+            self.assertIn(cat_path.resolve(), [p.resolve() for p in updated])
+            refreshed = cat_path.read_text(encoding="utf-8")
+            self.assertIn("Keep manual note.", refreshed)
+            self.assertNotIn("Stale guidance.", refreshed)
+            self.assertIn("- tables:", refreshed)
+            self.assertIn("- Reference table format", refreshed)
 
 
 if __name__ == "__main__":

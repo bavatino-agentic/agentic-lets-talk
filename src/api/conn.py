@@ -316,7 +316,7 @@ def _resolve_upload_media_type(
 async def _stage_uploaded_file(
     file: UploadFile,
     normalized_category: str,
-    allow_duplicate: bool = False,
+    allow_duplicate: bool = True,
 ) -> dict:
     media_type = _resolve_upload_media_type(file.filename, file.content_type)
     if media_type not in ALLOWED_UPLOAD_TYPES:
@@ -380,7 +380,7 @@ async def _stage_uploaded_file(
 async def create_dataset_import(
     file: UploadFile = File(...),
     category: str = Form(..., min_length=1, max_length=100),
-    allow_duplicate: bool = Form(default=False),
+    allow_duplicate: bool = Form(default=True),
 ):
     normalized_category = _normalize_upload_category(category)
     return await _stage_uploaded_file(
@@ -395,7 +395,7 @@ async def create_dataset_import(
 async def create_dataset_imports_batch(
     files: list[UploadFile] = File(...),
     category: str = Form(..., min_length=1, max_length=100),
-    allow_duplicate: bool = Form(default=False),
+    allow_duplicate: bool = Form(default=True),
 ):
     if not files:
         raise HTTPException(status_code=422, detail="At least one file is required.")

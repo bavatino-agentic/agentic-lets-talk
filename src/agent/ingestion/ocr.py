@@ -98,6 +98,187 @@ EXTRACTION_SCHEMA = {
 TEXT_MEDIA_TYPES = {"text/plain", "text/csv", "text/markdown"}
 MAX_TEXT_INPUT = 120_000
 _CORE_KEYS = {"record_key", "title", "sections", "qa_pairs", "summary"}
+_TABLE_SEP_CELL_PATTERN = re.compile(r"^:?-{3,}:?$")
+
+
+def _split_pipe_cells(line: str) -> list[str]:
+    stripped = line.strip()
+    if stripped.startswith("|") and stripped.endswith("|") and len(stripped) >= 2:
+        stripped = stripped[1:-1]
+    elif stripped.startswith("|"):
+        stripped = stripped[1:]
+    return [cell.strip() for cell in re.split(r"(?<!\\)\|", stripped)]
+
+
+def _is_table_sep_row(line: str) -> bool:
+    if "|" not in line:
+        return False
+    cells = _split_pipe_cells(line)
+    return len(cells) >= 2 and all(
+        _TABLE_SEP_CELL_PATTERN.fullmatch(cell) for cell in cells
+    )
+
+
+def _is_pipe_row(
+    line: str,
+    min_cols: int = 2,
+    allow_unframed_two_col: bool = False,
+) -> bool:
+    stripped = line.strip()
+    if not stripped or "|" not in stripped:
+        return False
+    cells = _split_pipe_cells(stripped)
+    if len(cells) < min_cols:
+        return False
+    if stripped.startswith("|") and stripped.endswith("|"):
+        return True
+    if stripped.count("|") >= 2:
+        return True
+    return allow_unframed_two_col and stripped.count("|") == 1
+
+
+def _format_gfm_row(cells: list[str], width: int) -> str:
+    padded = list(cells)
+    if len(padded) < width:
+        padded.extend([""] * (width - len(padded)))
+    return "| " + " | ".join(padded) + " |"
+
+
+def _normalize_markdown_tables(text: str) -> str:
+    if "|" not in text:
+        return text
+    lines = text.splitlines()
+    output: list[str] = []
+    in_code_fence = False
+    i = 0
+    total = len(lines)
+
+    while i < total:
+        line = lines[i]
+        stripped = line.strip()
+        if stripped.startswith("```"):
+            in_code_fence = not in_code_fence
+            output.append(line)
+            i += 1
+            continue
+        if in_code_fence:
+            output.append(line)
+            i += 1
+            continue
+
+        has_next_sep = i + 1 < total and _is_table_sep_row(lines[i + 1])
+        if _is_pipe_row(line, min_cols=2, allow_unframed_two_col=has_next_sep):
+            header_cells = _split_pipe_cells(line)
+            col_count = len(header_cells)
+            confirmed = has_next_sep
+            if not confirmed:
+                seen_non_empty = 0
+                look = i + 1
+                while look < total and seen_non_empty < 2:
+                    cand = lines[look]
+                    if not cand.strip():
+                        break
+                    seen_non_empty += 1
+                    if _is_pipe_row(
+                        cand, min_cols=2, allow_unframed_two_col=(col_count == 2)
+                    ):
+                        if col_count != 2 or len(_split_pipe_cells(cand)) == 2:
+                            confirmed = True
+                            break
+                    look += 1
+
+            if confirmed:
+                sep_cells: list[str] | None = None
+                j = i + 1
+                if has_next_sep:
+                    sep_cells = _split_pipe_cells(lines[j])
+                    j += 1
+                body_rows: list[list[str]] = []
+                while j < total:
+                    cur = lines[j]
+                    cur_stripped = cur.strip()
+                    if cur_stripped.startswith("```"):
+                        break
+                    if not cur_stripped:
+                        k = j
+                        while k < total and not lines[k].strip():
+                            k += 1
+                        if k < total:
+                            k_has_sep = k + 1 < total and _is_table_sep_row(
+                                lines[k + 1]
+                            )
+                            if k_has_sep:
+                                break
+                            if (
+                                _is_pipe_row(
+                                    lines[k],
+                                    min_cols=2,
+                                    allow_unframed_two_col=(col_count == 2),
+                                )
+                                and len(_split_pipe_cells(lines[k])) == col_count
+                            ):
+                                j = k
+                                continue
+                            if (
+                                not _is_pipe_row(lines[k])
+                                and k + 1 < total
+                                and _is_pipe_row(
+                                    lines[k + 1],
+                                    min_cols=2,
+                                    allow_unframed_two_col=(col_count == 2),
+                                )
+                                and len(_split_pipe_cells(lines[k + 1])) == col_count
+                                and not (
+                                    k + 2 < total and _is_table_sep_row(lines[k + 2])
+                                )
+                            ):
+                                j = k
+                                continue
+                        break
+                    if _is_table_sep_row(cur):
+                        j += 1
+                        continue
+                    if _is_pipe_row(
+                        cur, min_cols=2, allow_unframed_two_col=(col_count == 2)
+                    ):
+                        body_rows.append(_split_pipe_cells(cur))
+                        j += 1
+                        continue
+                    if j + 1 < total and _is_pipe_row(
+                        lines[j + 1],
+                        min_cols=2,
+                        allow_unframed_two_col=(col_count == 2),
+                    ):
+                        body_rows.append([cur_stripped])
+                        j += 1
+                        continue
+                    break
+
+                width = max([col_count] + [len(row) for row in body_rows])
+                if output and output[-1].strip() != "":
+                    output.append("")
+                output.append(_format_gfm_row(header_cells, width))
+                if sep_cells is not None:
+                    sep_row = [
+                        cell if _TABLE_SEP_CELL_PATTERN.fullmatch(cell) else "---"
+                        for cell in sep_cells
+                    ]
+                    if len(sep_row) < width:
+                        sep_row.extend(["---"] * (width - len(sep_row)))
+                    output.append(_format_gfm_row(sep_row[:width], width))
+                else:
+                    output.append(_format_gfm_row(["---"] * width, width))
+                for row in body_rows:
+                    output.append(_format_gfm_row(row, width))
+                if j < total and lines[j].strip() != "":
+                    output.append("")
+                i = j
+                continue
+
+        output.append(line)
+        i += 1
+
+    return "\n".join(output)
 
 
 def _extract_response_text(response) -> tuple[str, str | None]:
@@ -242,6 +423,7 @@ def _normalize_extracted_payload(
             continue
         if not content:
             continue
+        content = _normalize_markdown_tables(content)
         base_heading = heading[:200]
         chunks = _split_text_chunks(content, 20000)
         for part_idx, chunk in enumerate(chunks, start=1):

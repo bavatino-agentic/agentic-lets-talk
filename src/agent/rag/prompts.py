@@ -21,13 +21,109 @@ _NUMBERED_HEADING_PATTERN = re.compile(r"^\d+(?:\.\d+)*[.)]?\s+")
 _ISO_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _ISO_MONTH_PATTERN = re.compile(r"^\d{4}-\d{2}$")
 _TEMPLATE_DIRECTIVE_PATTERN = re.compile(
-    r"(?:\b(?:learn|apply|follow|use|keep|reuse|match|mirror|copy)\b"
-    r".*\b(?:standard|template|format|structure|style|layout|pattern|convention)\b"
-    r"|(?:học|áp\s+dụng|theo|giữ).*(?:chuẩn|mẫu|định\s+dạng|cấu\s+trúc))",
+    r"(?:\b(?:learn|apply|follow(?:ing)?|use|keep|reuse|match|mirror|copy|update)\b"
+    r".*\b(?:standard|template|format|structure|style|layout|pattern|convention|table)\b"
+    r"|(?:học|áp\s+dụng|theo|giữ).*(?:chuẩn|mẫu|định\s+dạng|cấu\s+trúc|bảng))",
     flags=re.IGNORECASE,
 )
+_TABLE_SEP_CELL_PATTERN = re.compile(r"^:?-{3,}:?$")
 _MAX_REVIEWER_INSTRUCTIONS = 10
 _MAX_INSTRUCTION_CHARS = 500
+
+
+def _split_pipe_cells(line: str) -> list[str]:
+    stripped = line.strip()
+    if stripped.startswith("|") and stripped.endswith("|") and len(stripped) >= 2:
+        stripped = stripped[1:-1]
+    elif stripped.startswith("|"):
+        stripped = stripped[1:]
+    return [cell.strip() for cell in re.split(r"(?<!\\)\|", stripped)]
+
+
+def _is_table_separator_line(line: str) -> bool:
+    if "|" not in line:
+        return False
+    cells = _split_pipe_cells(line)
+    return len(cells) >= 2 and all(
+        _TABLE_SEP_CELL_PATTERN.fullmatch(cell) for cell in cells
+    )
+
+
+def _format_table_row(cells: list[str], col_count: int) -> str:
+    padded = [_sanitize_instruction(c) for c in cells[:col_count]]
+    if len(padded) < col_count:
+        padded.extend([""] * (col_count - len(padded)))
+    row = "| " + " | ".join(padded) + " |"
+    return row if len(row) <= 240 else row[:237].rstrip() + " |"
+
+
+def _extract_document_tables(document: dict) -> list[tuple[list[str], list[list[str]]]]:
+    tables: list[tuple[list[str], list[list[str]]]] = []
+    for sec in document.get("sections") or []:
+        if not isinstance(sec, dict):
+            continue
+        content = str(sec.get("content") or "")
+        if "|" not in content:
+            continue
+        lines = content.splitlines()
+        i = 0
+        while i < len(lines) - 1:
+            header_line = lines[i]
+            sep_line = lines[i + 1]
+            if "|" in header_line and _is_table_separator_line(sep_line):
+                header_cells = _split_pipe_cells(header_line)
+                sep_cells = _split_pipe_cells(sep_line)
+                if len(header_cells) >= 2 and len(header_cells) == len(sep_cells):
+                    data_rows: list[list[str]] = []
+                    j = i + 2
+                    while j < len(lines):
+                        row_line = lines[j].strip()
+                        if not row_line or "|" not in row_line:
+                            break
+                        if _is_table_separator_line(row_line):
+                            j += 1
+                            continue
+                        data_rows.append(_split_pipe_cells(row_line))
+                        j += 1
+                    tables.append((header_cells, data_rows))
+                    i = j
+                    continue
+            i += 1
+    return tables
+
+
+def _extract_reference_table_excerpt(document: dict) -> list[str]:
+    tables = _extract_document_tables(document)
+    if not tables:
+        return []
+    header_cells, data_rows = tables[0]
+    col_count = len(header_cells)
+    exact_rows = [row for row in data_rows if len(row) == col_count]
+    chosen: list[list[str]] = []
+    if len(exact_rows) >= 2:
+        populated = [row for row in exact_rows if all(cell.strip() for cell in row)]
+        with_empty = [row for row in exact_rows if any(not cell.strip() for cell in row)]
+        for row in populated[:2]:
+            chosen.append(row)
+        if with_empty:
+            chosen.append(with_empty[0])
+        elif len(populated) > 2:
+            chosen.append(populated[2])
+        if len(chosen) < 2:
+            for row in exact_rows:
+                if row not in chosen:
+                    chosen.append(row)
+                if len(chosen) >= 3:
+                    break
+    else:
+        chosen = data_rows[:2]
+    excerpt = [
+        _format_table_row(header_cells, col_count),
+        _format_table_row(["---"] * col_count, col_count),
+    ]
+    for row in chosen[:3]:
+        excerpt.append(_format_table_row(row, col_count))
+    return excerpt
 
 
 def _sanitize_instruction(text: str) -> str:
@@ -72,6 +168,15 @@ def _format_reference_template(document: dict) -> list[str]:
         if qa_pairs
         else "- Reference qa_pairs: Keep as [] unless the document contains printed questions."
     )
+    table_lines = _extract_reference_table_excerpt(document)
+    if table_lines:
+        lines.append(
+            "- Reference table format (format every table as a valid GFM Markdown table "
+            "with leading/trailing `|`, a `| --- |` separator row, one row per line, "
+            "and exact column count using `| |` for empty cells):"
+        )
+        for tline in table_lines:
+            lines.append(f"  {tline}")
     return lines
 
 
@@ -251,6 +356,21 @@ def build_category_guidance(
             quoted = ", ".join(f'"{h}"' for h in sample_headings)
             sec_parts.append(f"representative headings: {quoted}")
         lines.append(f"- sections: {'; '.join(sec_parts)}.")
+
+    # tables convention
+    table_headers: list[str] = []
+    for rec in approved_records:
+        for header_cells, _ in _extract_document_tables(rec):
+            formatted_header = _format_table_row(header_cells, len(header_cells))
+            if formatted_header not in table_headers:
+                table_headers.append(formatted_header)
+    if table_headers:
+        headers_str = "; ".join(f"`{h}`" for h in table_headers[:2])
+        lines.append(
+            "- tables: Format tabular data as valid GitHub-Flavored Markdown tables "
+            "with leading/trailing `|`, a `| --- |` separator row, one row per line, "
+            f"and exact column count (use `| |` for empty cells; representative header: {headers_str})."
+        )
 
     # qa_pairs convention
     qa_lists = [
