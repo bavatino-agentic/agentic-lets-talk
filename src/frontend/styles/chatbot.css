@@ -290,7 +290,7 @@ header,
     transform: translateY(-50%);
     margin: 0 !important;
     color: var(--muted);
-    pointer-events: auto;
+    pointer-events: none;
 }
 
 [data-testid="stStatusWidget"],
@@ -358,9 +358,8 @@ header,
     fill: currentColor !important;
 }
 
-[data-testid="stStatusWidget"] button:hover {
-    background: var(--brand-purple-soft) !important;
-    color: var(--brand-purple) !important;
+[data-testid="stStatusWidget"] button {
+    display: none !important;
 }
 
 [data-testid="stSidebarCollapsedControl"],
