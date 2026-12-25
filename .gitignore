@@ -10,4 +10,7 @@ __pycache__/
 /data/chat_history*
 /data/manual_uploads.sqlite3
 /data/uploads/
+/data/tts_cache/
+/data/dataset/record/
+/data/prompts/cooking/
 .ipynb_checkpoints/

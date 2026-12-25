@@ -1,0 +1,221 @@
+{
+  "greetings": {
+    "patterns": [
+      "\\b(hello|hi|hey|good morning|good afternoon|good evening|good to see you|nice to meet you|how are you|how's it going)\\b",
+      "\\b(hey there|howdy|greetings)\\b",
+      "\\b(what's up|sup|yo)\\b"
+    ],
+    "answer": "Hello! I am a helpful assistant. Ask me about something.",
+    "phrases": [
+      "xin chào",
+      "ni ho"
+    ],
+    "answers": {
+      "xin chào": "Xin chào! Tôi có thể giúp gì cho bạn hôm nay?",
+      "ni ho": "Hello! How can I help you today?"
+    }
+  },
+  "thanks": {
+    "patterns": [
+      "\\b(thanks|thank you|thank|thx|much appreciated|thanks a lot|many thanks|thanks so much|thanks very much|thanks heaps|cheers|many thanks in advance|thanks in advance|thanks for your help|thank you for your help|thanks for your support|thank you for your support|thanks for your guidance|thank you for your guidance|thanks for your feedback|thank you for your feedback|thanks for your patience|thank you for your patience)\\b",
+      "\\b(thank you kindly|thanks kindly)\\b"
+    ],
+    "answer": "You're welcome! Let me know if you need anything else."
+  },
+  "farewells": {
+    "patterns": [
+      "\\b(bye|goodbye|see you|see you later|take care|catch you later|have a good day|good night|goodbye for now|farewell|see you soon|later|see you around|let's talk later|let's sleep well|talk to you later|see you tomorrow|see you next week|hope to see you soon)\\b"
+    ],
+    "answer": "Goodbye! I’ll be here whenever you need help with Let's Talk."
+  },
+  "motivation": {
+    "patterns": [
+      "\\b(motivate me|i need motivation|encourage me|cheer me up)\\b",
+      "\\b(i feel unmotivated|i lack motivation|i want to give up)\\b",
+      "\\b(i am tired|i'm tired|im tired|feeling exhausted|i feel drained)\\b",
+      "\\b(i am demotivated|i'm demotivated|im demotivated)\\b",
+      "\\b(i am unmotivated|i'm unmotivated|im unmotivated)\\b",
+      "\\b(i feel unmotivated|i'm feeling unmotivated|im feeling unmotivated)\\b",
+      "\\b(i feel drained|i'm feeling drained|im feeling drained)\\b"
+    ],
+    "answer": "Take it one step at a time—you do not need to solve everything at once. Start with the next clear action, and I can help you work through it."
+  },
+  "disappointment": {
+    "patterns": [
+      "\\b(disappointed|frustrated|upset|let down)\\b",
+      "\\b(this is not helpful|you did not help|that did not help|i am unhappy)\\b"
+    ],
+    "answer": "I’m sorry this response missed what you needed. Please share what was missing or rephrase the question, and I’ll try to help more precisely."
+  },
+  "language_ability": {
+    "patterns": [
+      "^(?:can|could|do|would)\\s+you\\s+(?:speak|talk(?:\\s+in)?|communicate\\s+in)\\s+(?:in\\s+)?([a-z][a-z\\s\\-'()]{1,40})$",
+      "^are\\s+you\\s+able\\s+to\\s+(?:speak|talk(?:\\s+in)?|communicate\\s+in)\\s+(?:in\\s+)?([a-z][a-z\\s\\-'()]{1,40})$",
+      "^speak\\s+([a-z][a-z\\s\\-'()]{1,40})$"
+    ],
+    "ignored_targets": [
+      "faster",
+      "slower",
+      "slowly",
+      "quickly",
+      "louder",
+      "quieter",
+      "softly",
+      "clearly",
+      "up",
+      "down",
+      "more",
+      "less",
+      "again",
+      "now",
+      "here",
+      "me",
+      "it",
+      "this",
+      "that",
+      "something",
+      "anything",
+      "everything",
+      "nothing",
+      "different",
+      "another"
+    ],
+    "ignored_prefixes": [
+      "about ",
+      "to ",
+      "with ",
+      "for ",
+      "on ",
+      "from ",
+      "the ",
+      "my ",
+      "our ",
+      "your ",
+      "a ",
+      "an "
+    ],
+    "supported_count": 75,
+    "source": "text_to_speech",
+    "supported_languages": {
+      "afrikaans": "Afrikaans",
+      "albanian": "Albanian",
+      "amharic": "Amharic",
+      "arabic": "Arabic",
+      "azerbaijani": "Azerbaijani",
+      "bangla": "Bengali",
+      "bengali": "Bengali",
+      "bosnian": "Bosnian",
+      "bulgarian": "Bulgarian",
+      "burmese": "Burmese",
+      "catalan": "Catalan",
+      "chinese": "Chinese",
+      "mandarin": "Chinese",
+      "cantonese": "Chinese",
+      "croatian": "Croatian",
+      "czech": "Czech",
+      "danish": "Danish",
+      "dutch": "Dutch",
+      "english": "English",
+      "american english": "English",
+      "british english": "English",
+      "estonian": "Estonian",
+      "filipino": "Filipino",
+      "tagalog": "Filipino",
+      "finnish": "Finnish",
+      "french": "French",
+      "galician": "Galician",
+      "georgian": "Georgian",
+      "german": "German",
+      "greek": "Greek",
+      "gujarati": "Gujarati",
+      "hebrew": "Hebrew",
+      "hindi": "Hindi",
+      "hungarian": "Hungarian",
+      "icelandic": "Icelandic",
+      "indonesian": "Indonesian",
+      "inuktitut": "Inuktitut",
+      "irish": "Irish",
+      "italian": "Italian",
+      "japanese": "Japanese",
+      "javanese": "Javanese",
+      "kannada": "Kannada",
+      "kazakh": "Kazakh",
+      "khmer": "Khmer",
+      "korean": "Korean",
+      "lao": "Lao",
+      "latvian": "Latvian",
+      "lithuanian": "Lithuanian",
+      "macedonian": "Macedonian",
+      "malay": "Malay",
+      "malayalam": "Malayalam",
+      "maltese": "Maltese",
+      "marathi": "Marathi",
+      "mongolian": "Mongolian",
+      "nepali": "Nepali",
+      "norwegian": "Norwegian",
+      "pashto": "Pashto",
+      "persian": "Persian",
+      "farsi": "Persian",
+      "polish": "Polish",
+      "portuguese": "Portuguese",
+      "brazilian portuguese": "Portuguese",
+      "romanian": "Romanian",
+      "russian": "Russian",
+      "serbian": "Serbian",
+      "sinhala": "Sinhala",
+      "slovak": "Slovak",
+      "slovenian": "Slovenian",
+      "somali": "Somali",
+      "spanish": "Spanish",
+      "sundanese": "Sundanese",
+      "swahili": "Swahili",
+      "swedish": "Swedish",
+      "tamil": "Tamil",
+      "telugu": "Telugu",
+      "thai": "Thai",
+      "turkish": "Turkish",
+      "ukrainian": "Ukrainian",
+      "urdu": "Urdu",
+      "uzbek": "Uzbek",
+      "vietnamese": "Vietnamese",
+      "welsh": "Welsh",
+      "zulu": "Zulu"
+    },
+    "supported_answer": "Yes, I can speak {language}! My text-to-speech service supports {language} along with {count} languages across 142 regional locales. How can I help you today?",
+    "unsupported_answer": "I can't speak {language} yet—I haven't learned this language before. Let me learn it and update later! Right now, I support {count} languages including English, Vietnamese, French, Spanish, Japanese, Chinese, and more."
+  },
+  "off_topic": {
+    "patterns": [
+      "\\b(weather|forecast|sports score|stock price|lottery|horoscope)\\b",
+      "\\b(tell me a joke|write a poem|compose a song)\\b"
+    ],
+    "answer": "I can help with Let's Talk features, plans, integrations, pricing, and troubleshooting. What would you like to know about the product?",
+    "phrases": [
+      "if you were created in 2026, you get the current year then subtract the created year, you are 1 year old",
+      "how old are you",
+      "you are one year old",
+      "are you smart",
+      "can you sing a song",
+      "you cannot sing",
+      "can you sing",
+      "can you speak vietnamese",
+      "tell me something about you",
+      "who is phuong"
+    ],
+    "answers": {
+      "if you were created in 2026, you get the current year then subtract the created year, you are 1 year old": "That is a logical way to calculate age! How can I assist you today?",
+      "how old are you": "I don't have an age like a human does, but I'm always here and ready to help you!",
+      "you are one year old": "Time flies! As an AI, I don't age like humans do, but I'm always here and happy to assist you.",
+      "are you smart": "I do my best to be helpful, accurate, and efficient! How can I assist you today?",
+      "can you sing a song": "I can't sing out loud, but I can write lyrics or help answer your questions! How can I assist you today?",
+      "you cannot sing": "That's true, I don't have a voice to sing! However, I can help answer your questions.",
+      "can you sing": "I can't sing out loud, but I can write songs, lyrics, or rhymes for you!",
+      "can you speak vietnamese": "Yes, I can understand and communicate in Vietnamese. How can I help you today?",
+      "tell me something about you": "I am an AI virtual assistant created to help answer your questions and assist you with information. How can I help you today?",
+      "who is phuong": "I don't have information about who Phuong is. I'm here to assist you with questions related to our product and services."
+    }
+  },
+  "noise": {
+    "answer": "I need a little more detail. Ask a complete question about Let's Talk."
+  }
+}
