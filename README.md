@@ -151,12 +151,14 @@ streamlit run src/frontend/index.py     # Restart Frontend
 ```
 
 That is it. This single command:
+
 - Starts the FastAPI backend on <http://localhost:8000>
 - Builds the document index on first run (~30 seconds)
 - Starts the Streamlit UI layer on <http://localhost:8501>
 - Opens your browser automatically
 
-**Note**
+#### Note
+
 - First run: ~30 seconds to embed documents and build the index.
 - Every run after: index loads from disk, starts in under 5 seconds.
 To stop: press Ctrl+C in the terminal.
