@@ -715,7 +715,7 @@ class ManualUploadStoreTests(unittest.TestCase):
                 b"%PDF-1.4 reject me",
                 self._document("Rejected version."),
             )
-            rejected_dir = root / "uploads" / rejected["id"]
+            rejected_dir = root / "uploads" / "hr" / rejected["id"]
             self.assertTrue(rejected_dir.is_dir())
             store.review(rejected["id"], "reject", "reviewer-1", "Outdated")
             self.assertFalse(rejected_dir.exists())
@@ -745,7 +745,7 @@ class ManualUploadStoreTests(unittest.TestCase):
                 self._document("Version 1."),
             )
             store.review(first["id"], "approve", "reviewer-1")
-            first_dir = root / "uploads" / first["id"]
+            first_dir = root / "uploads" / "hr" / first["id"]
             self.assertTrue(first_dir.is_dir())
 
             second = store.create_import(
@@ -792,6 +792,177 @@ class ManualUploadStoreTests(unittest.TestCase):
             self.assertIsNotNone(store.get_import_file(approved["id"]))
             self.assertIsNotNone(store.get_import_file(pending["id"]))
             self.assertGreater(result["db_bytes_after"], 0)
+
+    def test_uploads_grouped_by_category_with_timestamp_prefixed_hash(self):
+        import re
+        from src.agent.ingestion.ocr import ExtractedDatasetDocument
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            hr_doc = ExtractedDatasetDocument.model_validate(
+                {
+                    "record_key": "HR-100",
+                    "title": "HR Guide",
+                    "category": "HR Policies",
+                    "sections": [{"heading": "Overview", "content": "HR content."}],
+                    "qa_pairs": [],
+                }
+            )
+            fin_doc = ExtractedDatasetDocument.model_validate(
+                {
+                    "record_key": "FIN-100",
+                    "title": "Finance Report",
+                    "category": "Finance",
+                    "sections": [{"heading": "Overview", "content": "Finance content."}],
+                    "qa_pairs": [],
+                }
+            )
+            hr_import = store.create_import("hr_guide.pdf", b"%PDF hr", hr_doc)
+            fin_import = store.create_import("fin_report.pdf", b"%PDF fin", fin_doc)
+
+            id_pattern = re.compile(r"^\d{14}[0-9a-f]{12}$")
+            self.assertRegex(hr_import["id"], id_pattern)
+            self.assertRegex(fin_import["id"], id_pattern)
+
+            hr_path = root / "uploads" / "hr-policies" / hr_import["id"] / "hr_guide.pdf"
+            fin_path = root / "uploads" / "finance" / fin_import["id"] / "fin_report.pdf"
+            self.assertTrue(hr_path.is_file())
+            self.assertTrue(fin_path.is_file())
+
+            moved_doc = hr_doc.model_copy(update={"category": "Legal"})
+            store.update_extracted(hr_import["id"], moved_doc, editor="reviewer")
+            new_hr_path = root / "uploads" / "legal" / hr_import["id"] / "hr_guide.pdf"
+            self.assertTrue(new_hr_path.is_file())
+            self.assertFalse(hr_path.exists())
+            self.assertFalse((root / "uploads" / "hr-policies").exists())
+            file_info = store.get_import_file(hr_import["id"])
+            self.assertEqual(Path(file_info["original_path"]).resolve(), new_hr_path.resolve())
+
+    def test_initialize_migrates_legacy_flat_uploads_into_category_and_timestamp_prefix(self):
+        import json
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            paths = (
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            ManualUploadStore(*paths)
+
+            legacy_id = "abcdef0123456789abcdef0123456789"
+            created_at = "2026-12-20T08:15:30+00:00"
+            legacy_dir = root / "uploads" / legacy_id
+            legacy_dir.mkdir(parents=True)
+            legacy_file = legacy_dir / "sample.pdf"
+            legacy_file.write_bytes(b"%PDF-1.4 legacy")
+
+            output_dir = root / "dataset" / "record" / "finance-group"
+            output_dir.mkdir(parents=True)
+            output_file = output_dir / "sample.txt"
+            output_file.write_text("# Sample\n", encoding="utf-8")
+
+            doc_json = json.dumps(
+                {
+                    "record_key": "FIN-1",
+                    "title": "Sample Finance",
+                    "category": "Finance Group",
+                    "sections": [{"heading": "Summary", "content": "Legacy body."}],
+                    "qa_pairs": [],
+                }
+            )
+            conn = sqlite3.connect(paths[0])
+            try:
+                conn.execute(
+                    """
+                    INSERT INTO dataset_imports (
+                        id, filename, original_path, media_type, content_sha256,
+                        record_key, extracted_json, current_json, changes_json,
+                        status, created_at, reviewed_at, reviewer, review_reason
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, NULL, '[]', 'approved', ?, ?, 'reviewer', '')
+                    """,
+                    (
+                        legacy_id,
+                        "sample.pdf",
+                        str(legacy_file),
+                        "application/pdf",
+                        "deadbeef",
+                        "FIN-1",
+                        doc_json,
+                        created_at,
+                        created_at,
+                    ),
+                )
+                conn.execute(
+                    """
+                    INSERT INTO approved_dataset_records (
+                        record_key, document_json, output_path, import_id,
+                        source_filename, original_path, media_type,
+                        approved_at, approved_by
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        "FIN-1",
+                        doc_json,
+                        str(output_file),
+                        legacy_id,
+                        "sample.pdf",
+                        str(legacy_file),
+                        "application/pdf",
+                        created_at,
+                        "reviewer",
+                    ),
+                )
+                conn.commit()
+            finally:
+                conn.close()
+
+            migrated_store = ManualUploadStore(*paths)
+            expected_path = (
+                root
+                / "uploads"
+                / "finance-group"
+                / "20261220081530abcdef012345"
+                / "sample.pdf"
+            )
+            self.assertFalse(legacy_dir.exists())
+            self.assertTrue(expected_path.is_file())
+
+            conn = sqlite3.connect(paths[0])
+            try:
+                import_orig = conn.execute(
+                    "SELECT original_path FROM dataset_imports WHERE id = ?",
+                    (legacy_id,),
+                ).fetchone()[0]
+                approved_orig = conn.execute(
+                    "SELECT original_path FROM approved_dataset_records WHERE import_id = ?",
+                    (legacy_id,),
+                ).fetchone()[0]
+            finally:
+                conn.close()
+            self.assertEqual(import_orig, str(expected_path))
+            self.assertEqual(approved_orig, str(expected_path))
+
+            file_info = migrated_store.get_import_file(legacy_id)
+            self.assertIsNotNone(file_info)
+            self.assertEqual(
+                Path(file_info["original_path"]).resolve(), expected_path.resolve()
+            )
+
+            orphan_dir = root / "uploads" / "orphan"
+            orphan_dir.mkdir(parents=True)
+            (orphan_dir / "junk.pdf").write_bytes(b"junk")
+            compact_result = migrated_store.compact_storage()
+            self.assertEqual(compact_result["removed_files"], 1)
+            self.assertFalse(orphan_dir.exists())
+            self.assertTrue(expected_path.is_file())
 
     @staticmethod
     def _document(content):
@@ -2701,7 +2872,7 @@ class DuplicateUploadHandlingTests(unittest.TestCase):
             first = store.create_import(
                 "draft1.pdf", b"%PDF-1.4 old", self._doc("REC-1", "Draft v1", "Old body")
             )
-            old_dir = root / "uploads" / first["id"]
+            old_dir = root / "uploads" / "hr" / first["id"]
             self.assertTrue(old_dir.exists())
 
             second = store.create_import(

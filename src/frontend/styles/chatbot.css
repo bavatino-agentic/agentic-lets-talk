@@ -825,35 +825,40 @@ body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stExpander
     width: 100% !important;
     margin: 4px 0 12px !important;
     padding: 0;
+    background: transparent !important;
 }
 
 [class*="st-key-upload_review_actions"] button {
     min-height: 46px;
-    border-radius: 10px;
+    border-radius: 10px !important;
     font-size: 14px;
     font-weight: 600;
+    transition: background 160ms ease, border-color 160ms ease, color 160ms ease, box-shadow 160ms ease;
+}
+
+[class*="st-key-upload_review_actions"] button * {
+    color: inherit !important;
 }
 
 [class*="st-key-upload_review_actions"] button[kind="primary"] {
-    border: 1px solid rgba(124, 58, 237, 0.22) !important;
-    border-radius: 11px;
+    border: 1px solid rgba(124, 58, 237, 0.34) !important;
     background: var(--brand-purple-soft) !important;
     color: var(--brand-deep) !important;
     box-shadow: var(--shadow-sm);
-    transition: background 160ms ease, border-color 160ms ease, color 160ms ease;
 }
 
 [class*="st-key-upload_review_actions"] button[kind="secondary"] {
-    border-color: var(--control-border) !important;
+    border: 1px solid var(--control-border) !important;
     background: var(--surface) !important;
     color: var(--text) !important;
+    box-shadow: none !important;
 }
 
 [class*="st-key-upload_review_actions"] button[kind="primary"]:hover:not(:disabled) {
     border-color: var(--brand-purple) !important;
-    background: rgba(124, 58, 237, 0.18) !important;
-    color: var(--brand-purple-hover) !important;
-    opacity: 1 !important;
+    background: var(--brand-purple) !important;
+    color: var(--on-accent) !important;
+    box-shadow: 0 4px 14px rgba(124, 58, 237, 0.24) !important;
 }
 
 [class*="st-key-upload_review_actions"] button[kind="secondary"]:hover:not(:disabled) {
@@ -862,9 +867,23 @@ body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stExpander
     color: var(--danger-strong) !important;
 }
 
-[class*="st-key-upload_review_actions"] button[kind="primary"]:hover,
-[class*="st-key-upload_review_actions"] button[kind="secondary"]:hover {
-    opacity: 0.8 !important;
+[class*="st-key-upload_review_actions"] button[kind="primary"]:focus-visible {
+    border-color: var(--brand-purple) !important;
+    box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.2) !important;
+}
+
+[class*="st-key-upload_review_actions"] button[kind="secondary"]:focus-visible {
+    border-color: var(--danger) !important;
+    box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.16) !important;
+}
+
+[class*="st-key-upload_review_actions"] button[kind="primary"]:disabled,
+[class*="st-key-upload_review_actions"] button[kind="secondary"]:disabled {
+    border-color: var(--line) !important;
+    background: var(--canvas) !important;
+    color: var(--muted) !important;
+    box-shadow: none !important;
+    opacity: 0.65 !important;
 }
 
 .st-key-upload_primary_actions > [data-testid="stElementContainer"],
@@ -2972,11 +2991,6 @@ body[data-theme="dark"] .st-key-dataset_review_reason textarea {
     color: var(--on-accent) !important;
 }
 
-body[data-theme="dark"] [class*="st-key-upload_review_actions"] {
-    background: var(--surface);
-    color: var(--text-primary) !important;
-}
-
 body[data-theme="dark"] .st-key-upload_review_queue [class*="st-key-upload_review_card_"] {
     border-color: var(--dark-border);
     background: var(--surface-raised);
@@ -2992,20 +3006,6 @@ body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stFileChip
 
 body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stFileChip"] div {
     color: var(--text) !important;
-}
-
-body[data-theme="dark"] [class*="st-key-upload_review_actions"] button[kind="primary"] {
-    border-color: var(--dark-border) !important;
-    background: var(--brand-purple-soft) !important;
-    color: var(--text) !important;
-    box-shadow: none !important;
-}
-
-body[data-theme="dark"] [class*="st-key-upload_review_actions"] button[kind="primary"]:hover:not(:disabled) {
-    border-color: var(--brand-purple) !important;
-    background: var(--dark-surface-hover) !important;
-    color: var(--on-accent) !important;
-    opacity: 1 !important;
 }
 
 body[data-theme="dark"] [class*="st-key-extracted_edit_toolbar_"] button {
@@ -3030,18 +3030,6 @@ body[data-theme="dark"] [class*="st-key-save_extracted_"] button:hover:not(:disa
     border-color: var(--brand-cyan) !important;
     background: var(--dark-surface-hover) !important;
     color: var(--on-accent) !important;
-}
-
-body[data-theme="dark"] [class*="st-key-upload_review_actions"] button[kind="secondary"] {
-    border-color:var(--brand-purple) !important;
-    background: transparent !important;
-    color: var(--danger-inverse) !important;
-}
-
-body[data-theme="dark"] [class*="st-key-upload_review_actions"] button[kind="secondary"]:hover {
-    border-color: var(--brand-purple-soft) !important;
-    background: rgba(220, 38, 38, 0.14) !important;
-    color: var(--danger-inverse-hover) !important;
 }
 
 body[data-theme="dark"] [data-testid="stAlert"] [data-testid="stAlertContainer"] {
@@ -3131,6 +3119,60 @@ body[data-theme="dark"] .st-key-knowledge_upload_drawer button:disabled {
 body[data-theme="dark"] .st-key-knowledge_upload_drawer button svg,
 body[data-theme="dark"] .st-key-knowledge_upload_drawer button span {
     color: inherit !important;
+}
+
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [class*="st-key-upload_review_actions"] {
+    background: transparent !important;
+}
+
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [class*="st-key-upload_review_actions"] button * {
+    color: inherit !important;
+}
+
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [class*="st-key-upload_review_actions"] button[kind="primary"] {
+    border: 1px solid var(--brand-purple) !important;
+    background: var(--brand-purple-soft) !important;
+    color: var(--text) !important;
+    box-shadow: none !important;
+}
+
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [class*="st-key-upload_review_actions"] button[kind="primary"]:hover:not(:disabled) {
+    border-color: var(--brand-purple-light) !important;
+    background: var(--brand-purple-hover) !important;
+    color: var(--on-accent) !important;
+    box-shadow: 0 4px 16px rgba(139, 92, 246, 0.32) !important;
+}
+
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [class*="st-key-upload_review_actions"] button[kind="primary"]:focus-visible {
+    border-color: var(--brand-cyan) !important;
+    box-shadow: 0 0 0 3px rgba(167, 139, 250, 0.28) !important;
+}
+
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [class*="st-key-upload_review_actions"] button[kind="secondary"] {
+    border: 1px solid var(--dark-border-hover) !important;
+    background: transparent !important;
+    color: var(--text) !important;
+    box-shadow: none !important;
+}
+
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [class*="st-key-upload_review_actions"] button[kind="secondary"]:hover:not(:disabled) {
+    border-color: var(--danger-inverse) !important;
+    background: rgba(220, 38, 38, 0.16) !important;
+    color: var(--danger-inverse-hover) !important;
+}
+
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [class*="st-key-upload_review_actions"] button[kind="secondary"]:focus-visible {
+    border-color: var(--danger-inverse) !important;
+    box-shadow: 0 0 0 3px rgba(255, 154, 165, 0.22) !important;
+}
+
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [class*="st-key-upload_review_actions"] button[kind="primary"]:disabled,
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [class*="st-key-upload_review_actions"] button[kind="secondary"]:disabled {
+    border-color: var(--dark-border-disabled) !important;
+    background: var(--dark-surface-disabled) !important;
+    color: var(--dark-disabled-text) !important;
+    box-shadow: none !important;
+    opacity: 1 !important;
 }
 
 body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stLinkButton"] a,
@@ -3383,7 +3425,7 @@ body[data-theme="dark"] [data-testid="stSidebar"] .st-key-new_chat button:hover 
     }
 
     .st-key-upload_primary_actions,
-    .st-key-upload_review_actions {
+    [class*="st-key-upload_review_actions"] {
         gap: 10px;
     }
 

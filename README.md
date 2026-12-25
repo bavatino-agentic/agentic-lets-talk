@@ -223,7 +223,8 @@ manual uploads belong under `data/dataset/record/<category>/`. Existing approved
 records using legacy locations are reconciled to this structure when the
 application starts.
 
-Original approved files remain in `data/uploads/` for audit and inline preview
+Original approved files remain in `data/uploads/<category>/<YYYYMMDDHHMMSS><hash>/`
+(legacy flat folders are migrated automatically on startup) for audit and inline preview
 via `GET /datasets/imports/{import_id}/file`. Source citations for uploaded
 documents render as clickable links in chat answers, and `"Open <title or filename>"`
 or `"Read <title or filename>"` commands retrieve the full document verbatim
