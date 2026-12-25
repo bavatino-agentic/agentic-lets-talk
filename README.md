@@ -3,7 +3,7 @@
 
 **Powered by Bavatino, an Intelligent Professional Assistant.**
 
-Bavatino is designed to bridge your professional works and everyday personal life seamlessly. Powered by an advanced Agentic Platform, Bavatino goes beyond passive chat responses to act as a proactive digital partner. Whether you are leading complex workplace projects or organizing daily personal routines, it dynamically retrieves context from documents, emails, calendars, and live sources to support information synthesis, planning, scheduling, task execution, and reporting—giving you back time and mental clarity.
+Bavatino is designed to bridge your professional work and everyday personal life seamlessly. Powered by an advanced Agentic Platform, Bavatino goes beyond passive chat responses to act as a proactive digital partner. Whether you are leading complex workplace projects or organizing daily personal routines, it dynamically retrieves context from documents, emails, calendars, and live sources to support information synthesis, planning, scheduling, task execution, and reporting—giving you back time and mental clarity.
 
 ---
 
@@ -12,25 +12,29 @@ Bavatino is designed to bridge your professional works and everyday personal lif
 ```text
 lets-talk/
 ├── data/
-│   ├── suggestions.json                <- Welcome-screen suggestions
 │   ├── dataset/
-│   │   ├── system/                     <- Built-in knowledge
+│   │   ├── system/                     <- Built-in knowledge and runtime configs
 │   │   │   ├── pricing/
-│   │   │   ├── features/
+│   │   │   ├── features/               <- Includes text_to_speech.txt
 │   │   │   ├── product/
-│   │   │   └── troubleshooting/
-│   │   └── upload/                     <- Approved manual uploads
+│   │   │   ├── troubleshooting/
+│   │   │   ├── edge_cases.json         <- Conversational edge cases & language ability
+│   │   │   ├── policies.json           <- Deterministic AI policy rules
+│   │   │   └── suggestions.json        <- Welcome-screen suggestions
+│   │   └── record/                     <- Approved manual uploads (gitignored)
 │   │       └── <category>/<original-name>.txt
 │   ├── prompts/
-│   │   └── v1/
-│   │       ├── system.txt
-│   │       └── user_template.txt
-│   └── index_store/                    <- auto-created, stores the built index
-├── notebooks/                          <- optional exploration and learning notebooks
+│   │   ├── system.txt                  <- Runtime assistant system prompt
+│   │   ├── user_template.txt           <- Runtime assistant user template
+│   │   └── cooking/                    <- OCR extraction & category-learned prompts (gitignored)
+│   ├── index_store/                    <- Auto-created persistent vector index
+│   └── tts_cache/                      <- Auto-created bounded TTS audio cache (gitignored)
+├── notebooks/                          <- Optional exploration and learning notebooks
 ├── src/
 │   ├── agent/
 │   │   ├── models/                     <- LLM and local model clients
 │   │   ├── gateway/                    <- Provider and policy gateway
+│   │   ├── ingestion/                  <- OCR upload, approval, audit, and SQL tool
 │   │   ├── rag/                        <- Documents, retrieval, generation, prompts
 │   │   ├── evaluation/                 <- Executable RAG evaluation
 │   │   ├── observability/              <- Structured query logging
@@ -38,15 +42,21 @@ lets-talk/
 │   │   ├── settings.py                 <- Configuration and data paths
 │   │   ├── rag_engine.py               <- Engine facade
 │   │   └── issue_logging.py            <- Shared runtime logging
-│   ├── api/                            <- FastAPI backend and chat storage
+│   ├── api/                            <- FastAPI backend, chat storage, and TTS service
+│   │   ├── conn.py                     <- HTTP endpoints (/query, /tts, /datasets/*, ...)
+│   │   ├── chat_history.py             <- SQLite chat persistence
+│   │   └── tts_service.py              <- Edge TTS provider and LRU disk cache
 │   └── frontend/                       <- Streamlit UI, styles, and assets
+│       ├── assets/                     <- Logos, wordmarks, favicons, and icons
+│       ├── styles/
+│       │   └── chatbot.css             <- Light/dark theme and responsive styles
 │       ├── components/
-│       │   ├── chat.py                <- chat, composer, and async requests
-│       │   ├── sidebar.py             <- conversations and theme control
-│       │   ├── upload.py              <- OCR upload and approval popup
-│       │   ├── state.py               <- session and chat persistence
-│       │   └── ui.py                  <- shared assets and browser bridge
-│       └── index.py                   <- component composition entry point
+│       │   ├── chat.py                 <- Chat, welcome, TTS controls, and async requests
+│       │   ├── sidebar.py              <- Conversations and theme control
+│       │   ├── upload.py               <- OCR upload, inline edit, and approval drawer
+│       │   ├── state.py                <- Session and chat persistence
+│       │   └── ui.py                   <- Shared assets and browser bridge
+│       └── index.py                    <- Component composition entry point
 ├── tests/
 ├── .env.example
 ├── main.py                             <- START HERE — runs everything
@@ -140,14 +150,14 @@ streamlit run src/frontend/index.py     # Restart Frontend
 ```
 
 That is it. This single command:
-\- Starts the FastAPI backend on <http://localhost:8000>
-\- Builds the document index on first run (~30 seconds)
-\- Starts the Streamlit UI layer on <http://localhost:8501>
-\- Opens your browser automatically
+- Starts the FastAPI backend on <http://localhost:8000>
+- Builds the document index on first run (~30 seconds)
+- Starts the Streamlit UI layer on <http://localhost:8501>
+- Opens your browser automatically
 
 **Note**
-\- First run: ~30 seconds to embed documents and build the index.
-\- Every run after: index loads from disk, starts in under 5 seconds.
+- First run: ~30 seconds to embed documents and build the index.
+- Every run after: index loads from disk, starts in under 5 seconds.
 To stop: press Ctrl+C in the terminal.
 
 ---
@@ -170,32 +180,70 @@ To stop: press Ctrl+C in the terminal.
 
 ### Manual OCR dataset uploads
 
-The Streamlit **Knowledge Uploads** panel, available from the chat composer,
-supports PNG, JPEG, PDF, TXT, CSV, and Markdown files. The configured
-Gemini-compatible vision model:
+The Streamlit **Upload Document** drawer, opened from the chat composer,
+supports single and multi-file uploads (`POST /datasets/imports` and
+`POST /datasets/imports/batch`) for PNG, JPEG, PDF, TXT, CSV, and Markdown files.
+A searchable **Category** selector lets you pick an existing category or type a
+new one, and an extraction progress bar displays for one or more files. The
+configured Gemini-compatible vision model:
 
-1. OCRs the upload and extracts a fixed document schema.
+1. OCRs each upload using schema-constrained extraction (with an automatic
+   `json_object` retry fallback) and category-learned extraction prompts under
+   `data/prompts/cooking/<category>.txt`, which are updated automatically from
+   approved records.
 2. Matches the stable `record_key` against previously approved records.
 3. Produces field-level differences and stages the import in SQLite.
-4. Requires an HR reviewer to approve or reject the staged extraction.
+4. Supports inline editing of staged extractions with Undo/Redo/Cancel/Save
+   (`PUT /datasets/imports/{import_id}`) and single or batch approve/reject
+   (`POST /datasets/imports/{import_id}/review`,
+   `POST /datasets/imports/review-batch`).
 5. Writes approved content as section-aware text into
-   `data/dataset/upload/<category>/<original-name>.txt` and refreshes ChromaDB,
+   `data/dataset/record/<category>/<original-name>.txt` and refreshes ChromaDB,
    BGE embeddings, BM25, and reranking. The original uploaded extension is
    replaced with `.txt`; the filename stem and category are preserved.
 6. Persists approval events in `data/upload_audit.jsonl` and
-   `data/manual_uploads.sqlite3`.
+   `data/manual_uploads.sqlite3`. Rejected and superseded upload artifacts are
+   cleaned up automatically; run `.\.venv\Scripts\python.exe -m src.agent.ingestion.store`
+   to compact local upload/chat storage.
 
 Built-in knowledge belongs under `data/dataset/system/<category>/`. Approved
-manual uploads belong under `data/dataset/upload/<category>/`. Existing approved
+manual uploads belong under `data/dataset/record/<category>/`. Existing approved
 records using legacy locations are reconciled to this structure when the
 application starts.
+
+Original approved files remain in `data/uploads/` for audit and inline preview
+via `GET /datasets/imports/{import_id}/file`. Source citations for uploaded
+documents render as clickable links in chat answers, and `"Open <title or filename>"`
+or `"Read <title or filename>"` commands retrieve the full document verbatim
+(showing clickable disambiguation options when multiple files match).
 
 Aggregate operational questions such as "How many pending dataset uploads are
 there?" use an allowlisted SQL tool. The model cannot submit arbitrary SQL.
 
-Original uploads remain in `data/uploads/` for audit purposes. They are not
-indexed until approved. Treat these local data paths as sensitive and restrict
-access to the machine running the application.
+Treat local data paths as sensitive and restrict access to the machine running
+the application.
+
+### Text-to-Speech (Voice Playback)
+
+Let's Talk includes built-in Text-to-Speech (TTS) powered by
+`src/api/tts_service.py` (`edge-tts` / Microsoft Edge Neural Voices) via
+`POST /tts`.
+
+- Supports **75 languages** across **142 regional locales** (default voice
+  `en-US-AriaNeural`, default speed `0.9x`, valid range `0.5`–`2.0`).
+- Each assistant answer provides inline playback controls: play/pause/resume,
+  stop, rewind/forward 10 seconds, and pitch-preserved speed cycling
+  (`0.75x`, `0.9x`, `1x`, `1.25x`, `1.5x`, `1.75x`, `2x`).
+- Cleans Markdown, `Source:` citation lines, introductory transitions, and
+  trailing filler before synthesis (truncated cleanly at 5,000 characters).
+- Caches up to 20 recent answers in the browser and persists synthesized audio
+  in a bounded LRU disk cache under `data/tts_cache/` (configurable via
+  `TTS_CACHE_MAX_MB` and `TTS_CACHE_MAX_FILES`).
+- Requires an internet connection for the default Edge backend (`TTS_BACKEND=edge`).
+  `TTS_BACKEND=local` is reserved as an unimplemented placeholder returning HTTP `503`.
+- Language capability questions (for example, "Can you speak Vietnamese?") are
+  handled by the `language_ability` fast path in
+  `data/dataset/system/edge_cases.json` and cite `text_to_speech`.
 
 ```mermaid
 flowchart LR
@@ -223,23 +271,27 @@ flowchart LR
 | Query observability | `src/agent/observability/queries.py` |
 | Human review and feedback | `src/agent/feedback/review.py` |
 | Manual OCR upload, approval, and audit | `src/agent/ingestion/` |
+| Text-to-speech synthesis and disk caching | `src/api/tts_service.py` |
 
-\- Conversational edge cases are configured in `data/edge_cases.json`. Each category supports exact `phrases`, regular-expression `patterns`, and a single `answer`.
-\- The file is reloaded automatically when it changes, so greetings, farewells, gratitude, motivation, disappointment, noise, and off-topic responses can be updated without changing Python code.
+- Conversational edge cases and language capability responses are configured in `data/dataset/system/edge_cases.json`. Each category supports exact `phrases`, phrase-specific `answers`, regular-expression `patterns`, and a default `answer`.
+- Welcome-screen suggestions are configured in `data/dataset/system/suggestions.json` and reload automatically when the file changes.
+- Explicit user learning commands starting or ending with `Learn it` (for example, `Learn it: <phrase> => <answer>` or phrase-only forms) are routed before retrieval, validated by an independent model-as-judge, and applied as phrase-specific entries in `data/dataset/system/edge_cases.json` only when approved with confidence of at least `0.90`.
+- Ambiguous responses that include `Option: ...` lines are rendered as interactive clarification buttons in the chat UI.
+- The configuration files reload automatically when changed, so greetings, farewells, gratitude, motivation, disappointment, noise, and off-topic responses can be updated without changing Python code.
 
-\- AI policy enforcement is configured separately in `data/policies.json` and executed by `src/agent/gateway/input_guard.py`.
+- AI policy enforcement is configured separately in `data/dataset/system/policies.json` and executed by `src/agent/gateway/input_guard.py`.
 Provider access for RAG generation and background learning is centralized in `src/agent/gateway/client.py`.
-\- Unmatched user input is evaluated asynchronously for possible new policy patterns. Proposals are stored in `data/policy_proposals.jsonl` without the raw question, independently judged, and applied only when confidence is at least `0.95`.
+- Unmatched user input is evaluated asynchronously for possible new policy patterns. Proposals are stored in `data/policy_proposals.jsonl` without the raw question, independently judged, and applied only when confidence is at least `0.95`.
 
-\- When a question has no relevant documentation, the LLM also classifies it in a background thread. Candidate conversational edge cases are deduplicated into `data/edge_case_proposals.jsonl`.
-\- A separate model-as-judge prompt validates the category, phrase fidelity, response safety, and absence of factual or account intent.
-Proposals judged valid with confidence of at least `0.90` are marked `approved: true`; the next query adds them to `data/edge_cases.json`.
+- When a question has no relevant documentation, the LLM also classifies it in a background thread. Candidate conversational edge cases are deduplicated into `data/edge_case_proposals.jsonl`.
+- A separate model-as-judge prompt validates the category, phrase fidelity, response safety, and absence of factual or account intent.
+Proposals judged valid with confidence of at least `0.90` are marked `approved: true`; the next query adds them to `data/dataset/system/edge_cases.json`.
 Judge reason and confidence remain in the queue for audit. Rejected proposals retain `approved: false`.
 
-\- Low-confidence, non-noise questions are automatically deduplicated into `data/review_queue.jsonl`.
-\- A maintainer can record trusted human review decisions with `save_feedback()` in `src/agent/feedback/review.py`.
-\- Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/system/product/reviewed_answers.txt`.
-\- The next query detects the change and refreshes the vector index, so approved corrections become retrievable without restarting the application.
+- Low-confidence, non-noise questions are automatically deduplicated into `data/review_queue.jsonl`.
+- A maintainer can record trusted human review decisions with `save_feedback()` in `src/agent/feedback/review.py`.
+- Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/system/product/reviewed_answers.txt`.
+- The next query detects the change and refreshes the vector index, so approved corrections become retrievable without restarting the application.
 
 ### Execution Instructions
 
@@ -328,11 +380,13 @@ answer relevance, citation validity, latency, and independent-judge agreement.
 
 The chatbot opens in your browser at <http://localhost:8501>
 
-\- Type any question in the chat box
-\- Answers are grounded in the support documents
-\- Each answer shows the source document and confidence level
-\- Suggested questions appear on the home screen
-\- Chat history is saved locally in plaintext in `data/chat_history.sqlite3`, shared by all users of this app instance, and excluded from Git. Use the sidebar to search or reopen a chat; **New chat** starts a separate conversation.
+- Type any question in the chat box or click a welcome-screen suggestion loaded from `data/dataset/system/suggestions.json`
+- Answers are grounded in built-in system docs and approved uploaded documents
+- Each answer shows the source document (clickable for uploaded files), confidence level, and inline Text-to-Speech playback controls
+- Reuse any previous question with the quick copy-to-input button on user message bubbles
+- Switch between light and dark themes using the toolbar toggle (persisted in browser storage/cookies)
+- Open the **Upload Document** drawer from the composer to stage, edit, preview, approve, or reject uploaded documents (with a live progress bar for single and multi-file extraction)
+- Chat history is saved locally in plaintext in `data/chat_history.sqlite3`, shared by all users of this app instance, and excluded from Git. Use the **My conversations** sidebar to search or reopen a chat; **New conversation** starts a separate conversation.
 
 Try these:
 
@@ -356,6 +410,9 @@ The application accepts any OpenAI-compatible API through these variables:
 | `LLM_API_KEY` | API key, or omit for a provider that requires no authentication |
 | `LLM_MODEL` | Model name exposed by the provider |
 | `HF_TOKEN` | Optional Hugging Face token for higher model-download rate limits |
+| `TTS_BACKEND` | Optional TTS backend (`edge` by default; `local` is a placeholder returning HTTP `503`) |
+| `TTS_CACHE_MAX_MB` | Optional max size in MB for `data/tts_cache/` (default `50`) |
+| `TTS_CACHE_MAX_FILES` | Optional max cached audio files in `data/tts_cache/` (default `200`) |
 
 ---
 
@@ -364,11 +421,14 @@ The application accepts any OpenAI-compatible API through these variables:
 | What to change | Where |
 | -------------- | ------- |
 | System documents | Add `.txt` files under `data/dataset/system/<category>/` |
-| Uploaded documents | Use the Knowledge Uploads flow; approved files are stored under `data/dataset/upload/<category>/` |
-| Chunk size | CHUNK_SIZE in src/agent/settings.py (300 for short support documents, 600 for longer docs) |
-| Product name | product_name= in src/agent/rag/pipeline.py query() method |
-| Persona + rules | Edit data/prompts/v1/system.txt |
-| Collection name | COLLECTION_NAME in src/agent/settings.py |
+| Uploaded documents | Use the **Upload Document** drawer; approved files are stored under `data/dataset/record/<category>/` |
+| Welcome suggestions | Edit `data/dataset/system/suggestions.json` |
+| Edge cases & policies | Edit `data/dataset/system/edge_cases.json` and `data/dataset/system/policies.json` |
+| OCR extraction prompts | Configure `PROMPT_VERSION` in `src/agent/settings.py` and prompts under `data/prompts/cooking/` |
+| Chunk size | `CHUNK_SIZE` in `src/agent/settings.py` (300 for short support documents, 600 for longer docs) |
+| Product name | `product_name=` in `src/agent/rag/pipeline.py` `query()` method |
+| Persona + rules | Edit `data/prompts/system.txt` and `data/prompts/user_template.txt` |
+| Collection name | `COLLECTION_NAME` in `src/agent/settings.py` |
 
 After changing documents: delete the data/index_store/chroma_db folder.
 The index will be rebuilt automatically on the next launch.
@@ -382,7 +442,7 @@ The file is created when the application starts and is excluded from Git.
 
 | Problem | Fix |
 | ------- | --- |
-| (genai_env) not showing | Run genai_env\Scripts\activate again |
+| `(.venv)` not showing | Run `.\.venv\Scripts\activate` again |
 | ModuleNotFoundError | Run pip install -r requirements.txt |
 | No API key found error | Check .env exists, and key has no extra spaces |
 | Browser does not open | Go to <http://localhost:8501> manually |
