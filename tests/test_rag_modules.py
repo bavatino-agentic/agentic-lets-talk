@@ -143,6 +143,17 @@ class RetrieverTests(unittest.TestCase):
 
         self.assertEqual(fused[0], "shared")
 
+    def test_tokenize_preserves_vietnamese_diacritics(self):
+        from src.agent.rag.retriever import _tokenize
+
+        self.assertEqual(
+            _tokenize("Quyết định nghỉ phép 2026"),
+            ["quyết", "định", "nghỉ", "phép", "2026"],
+        )
+
+    def test_short_vietnamese_question_not_treated_as_noise(self):
+        self.assertIsNone(short_circuit_question("ở đâu?"))
+
 
 class EvaluationTests(unittest.TestCase):
     def setUp(self):

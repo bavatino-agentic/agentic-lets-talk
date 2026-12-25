@@ -6,9 +6,11 @@ Run with: python main.py  (or directly: uvicorn src.api.conn:app --port 8000)
 """
 
 import asyncio
+import hashlib
 import time
 from pathlib import Path
 import re
+from urllib.parse import quote
 
 from aiohttp import ClientError
 from edge_tts.exceptions import EdgeTTSException
@@ -21,6 +23,7 @@ from src.agent.feedback.review import queue_for_review
 from src.agent.observability.queries import log_query
 from src.agent.ingestion import ManualUploadStore, extract_dataset_document
 from src.agent.ingestion.ocr import ExtractedDatasetDocument
+from src.agent.ingestion.store import _fold_vietnamese
 from src.agent.rag_engine import get_engine
 from src.agent.settings import PROMPT_VERSION, REVIEW_FILE
 from src.api import tts_service
@@ -311,7 +314,9 @@ def _resolve_upload_media_type(
 
 
 async def _stage_uploaded_file(
-    file: UploadFile, normalized_category: str
+    file: UploadFile,
+    normalized_category: str,
+    allow_duplicate: bool = False,
 ) -> dict:
     media_type = _resolve_upload_media_type(file.filename, file.content_type)
     if media_type not in ALLOWED_UPLOAD_TYPES:
@@ -324,6 +329,21 @@ async def _stage_uploaded_file(
         raise HTTPException(status_code=422, detail="The uploaded file is empty.")
     if len(content) > MAX_UPLOAD_BYTES:
         raise HTTPException(status_code=413, detail="The upload exceeds 15 MB.")
+
+    if not allow_duplicate:
+        content_sha256 = hashlib.sha256(content).hexdigest()
+        duplicate = upload_store.find_duplicate_by_sha256(
+            content_sha256, normalized_category
+        )
+        if duplicate is not None:
+            raise HTTPException(
+                status_code=409,
+                detail=(
+                    f'Duplicate file: "{duplicate["filename"]}" is already '
+                    f'{duplicate["status"]} as record "{duplicate["record_key"]}". '
+                    'Enable "Replace existing" to re-extract.'
+                ),
+            )
 
     try:
         extracted = extract_dataset_document(
@@ -360,9 +380,12 @@ async def _stage_uploaded_file(
 async def create_dataset_import(
     file: UploadFile = File(...),
     category: str = Form(..., min_length=1, max_length=100),
+    allow_duplicate: bool = Form(default=False),
 ):
     normalized_category = _normalize_upload_category(category)
-    return await _stage_uploaded_file(file, normalized_category)
+    return await _stage_uploaded_file(
+        file, normalized_category, allow_duplicate=allow_duplicate
+    )
 
 
 @app.post(
@@ -372,6 +395,7 @@ async def create_dataset_import(
 async def create_dataset_imports_batch(
     files: list[UploadFile] = File(...),
     category: str = Form(..., min_length=1, max_length=100),
+    allow_duplicate: bool = Form(default=False),
 ):
     if not files:
         raise HTTPException(status_code=422, detail="At least one file is required.")
@@ -382,7 +406,9 @@ async def create_dataset_imports_batch(
     for file in files:
         filename = file.filename or "upload"
         try:
-            staged = await _stage_uploaded_file(file, normalized_category)
+            staged = await _stage_uploaded_file(
+                file, normalized_category, allow_duplicate=allow_duplicate
+            )
         except HTTPException as exc:
             failed += 1
             results.append(
@@ -516,6 +542,15 @@ def update_dataset_import_extracted(
         raise HTTPException(status_code=409, detail=str(exc)) from exc
 
 
+def _content_disposition_inline(filename: str) -> str:
+    cleaned = re.sub(r'["\r\n]+', "_", filename or "document")
+    ascii_name = re.sub(r"[^\x20-\x7e]+", "_", _fold_vietnamese(cleaned))
+    ascii_name = re.sub(r'["\r\n]+', "_", ascii_name) or "document"
+    if cleaned == ascii_name:
+        return f'inline; filename="{ascii_name}"'
+    return f'inline; filename="{ascii_name}"; filename*=UTF-8\'\'{quote(cleaned, safe="")}'
+
+
 @app.get(
     "/datasets/imports/{import_id}/file",
     summary="Serve the original uploaded file linked to an extracted record",
@@ -524,11 +559,12 @@ def get_dataset_import_file(import_id: str):
     file_info = upload_store.get_import_file(import_id)
     if file_info is None:
         raise HTTPException(status_code=404, detail="Uploaded file not found.")
-    safe_header_name = re.sub(r'["\r\n]+', "_", file_info["filename"])
     return FileResponse(
         path=file_info["original_path"],
         media_type=file_info["media_type"],
-        headers={"Content-Disposition": f'inline; filename="{safe_header_name}"'},
+        headers={
+            "Content-Disposition": _content_disposition_inline(file_info["filename"])
+        },
     )
 
 

@@ -1,6 +1,7 @@
 """Hybrid BM25/semantic retrieval with reciprocal rank fusion."""
 
 import re
+import unicodedata
 
 from rank_bm25 import BM25Okapi
 
@@ -79,7 +80,10 @@ class Retriever:
 
 
 def _tokenize(text: str) -> list[str]:
-    return re.findall(r"[a-z0-9]+(?:['-][a-z0-9]+)?", text.casefold())
+    return re.findall(
+        r"[^\W_]+(?:['-][^\W_]+)*",
+        unicodedata.normalize("NFC", text).casefold(),
+    )
 
 
 def reciprocal_rank_fusion(rankings: list[list[str]], k: int = RRF_K) -> list[str]:

@@ -8,6 +8,7 @@ import re
 import shutil
 import sqlite3
 import subprocess
+import unicodedata
 import uuid
 from contextlib import contextmanager
 from datetime import datetime, timezone
@@ -31,28 +32,31 @@ from src.agent.settings import (
 issue_logger = get_issue_logger()
 
 _OPEN_FILE_EXPLICIT_PATTERN = re.compile(
-    r"^(?:please\s+|can you\s+|could you\s+)?"
-    r"(?:open|read|show|view)\s+(?:the\s+)?(?:file|document|pdf|attachment)\s+(.+)$",
+    r"^(?:(?:please|can you|could you)\s+)?"
+    r"(?:open|read|show|view)\s+(?:the\s+)?(?:file|document|pdf|attachment)\s+(.+)$"
+    r"|^(?:(?:hãy|vui lòng|làm ơn|giúp tôi)\s+)?"
+    r"(?:mở|đọc|xem)\s+(?:tài liệu|tệp|hồ sơ|file|pdf)\s+(.+)$",
     re.IGNORECASE,
 )
 _OPEN_FILE_BARE_PATTERN = re.compile(
-    r"^(?:please\s+|can you\s+|could you\s+)?open\s+(.+)$",
+    r"^(?:(?:please|can you|could you)\s+)?open\s+(.+)$"
+    r"|^(?:(?:hãy|vui lòng|làm ơn|giúp tôi)\s+)?mở\s+(.+)$",
     re.IGNORECASE,
 )
 
 
 def parse_open_file_command(question: str) -> tuple[str, bool] | None:
-    """Parse an 'Open <filename>' command into (target, explicit_file_keyword)."""
-    text = re.sub(r"\s+", " ", (question or "").strip())
+    """Parse an 'Open <filename>' or Vietnamese 'Mở <tài liệu>' command."""
+    text = re.sub(r"\s+", " ", unicodedata.normalize("NFC", question or "").strip())
     if not text:
         return None
     explicit_match = _OPEN_FILE_EXPLICIT_PATTERN.match(text)
     if explicit_match:
-        target = _clean_open_target(explicit_match.group(1))
+        target = _clean_open_target(explicit_match.group(1) or explicit_match.group(2))
         return (target, True) if target else None
     bare_match = _OPEN_FILE_BARE_PATTERN.match(text)
     if bare_match:
-        target = _clean_open_target(bare_match.group(1))
+        target = _clean_open_target(bare_match.group(1) or bare_match.group(2))
         return (target, False) if target else None
     return None
 
@@ -64,8 +68,21 @@ def _clean_open_target(raw: str) -> str:
     return value.strip()
 
 
+def _fold_vietnamese(value: str) -> str:
+    normalized = unicodedata.normalize("NFC", value or "")
+    replaced = normalized.replace("đ", "d").replace("Đ", "D")
+    decomposed = unicodedata.normalize("NFD", replaced)
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+
+
 def _normalize_lookup(value: str) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", (value or "").casefold()).strip()
+    folded = unicodedata.normalize("NFC", value or "").casefold()
+    cleaned = re.sub(r"[^\w]+", " ", folded).replace("_", " ")
+    return re.sub(r"\s+", " ", cleaned).strip()
+
+
+def _normalize_lookup_folded(value: str) -> str:
+    return _normalize_lookup(_fold_vietnamese(value))
 
 
 def _guess_media_type(filename: str, media_type: str | None = None) -> str:
@@ -180,20 +197,56 @@ class ManualUploadStore:
                 docs.append(doc)
         return docs
 
+    def list_approved_learning_instructions(self, category: str) -> list[dict]:
+        target_slug = (category or "").strip().casefold()
+        if not target_slug:
+            return []
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT a.document_json, i.review_reason
+                FROM approved_dataset_records a
+                LEFT JOIN dataset_imports i ON i.id = a.import_id
+                ORDER BY a.approved_at ASC
+                """
+            ).fetchall()
+        instructions: list[dict] = []
+        for row in rows:
+            reason = str(row["review_reason"] or "").strip()
+            if not reason:
+                continue
+            try:
+                doc = json.loads(row["document_json"])
+            except (TypeError, ValueError):
+                continue
+            if str(doc.get("category") or "").strip().casefold() == target_slug:
+                instructions.append({"instruction": reason, "document": doc})
+        return instructions
+
     def sync_category_prompt(self, category: str) -> Path | None:
         docs = self.list_approved_documents(category)
         if not docs:
             return None
+        instructions = self.list_approved_learning_instructions(category)
         return upsert_category_extraction_prompt(
-            category, docs, prompts_dir=self.prompts_dir
+            category,
+            docs,
+            prompts_dir=self.prompts_dir,
+            reviewer_instructions=instructions,
         )
 
     def sync_missing_category_prompts(self) -> list[Path]:
         with self._connect() as connection:
             rows = connection.execute(
-                "SELECT document_json FROM approved_dataset_records ORDER BY approved_at ASC"
+                """
+                SELECT a.document_json, i.review_reason
+                FROM approved_dataset_records a
+                LEFT JOIN dataset_imports i ON i.id = a.import_id
+                ORDER BY a.approved_at ASC
+                """
             ).fetchall()
         grouped: dict[str, list[dict]] = {}
+        grouped_instructions: dict[str, list[dict]] = {}
         for row in rows:
             try:
                 doc = json.loads(row["document_json"])
@@ -203,6 +256,11 @@ class ManualUploadStore:
             if not slug:
                 continue
             grouped.setdefault(slug, []).append(doc)
+            reason = str(row["review_reason"] or "").strip()
+            if reason:
+                grouped_instructions.setdefault(slug, []).append(
+                    {"instruction": reason, "document": doc}
+                )
 
         created: list[Path] = []
         for slug, docs in grouped.items():
@@ -210,7 +268,10 @@ class ManualUploadStore:
             if path is None or path.is_file():
                 continue
             updated = upsert_category_extraction_prompt(
-                slug, docs, prompts_dir=self.prompts_dir
+                slug,
+                docs,
+                prompts_dir=self.prompts_dir,
+                reviewer_instructions=grouped_instructions.get(slug),
             )
             if updated is not None:
                 created.append(updated)
@@ -277,6 +338,40 @@ class ManualUploadStore:
                 ),
             )
 
+    def find_duplicate_by_sha256(
+        self, content_sha256: str, category: str | None = None
+    ) -> dict | None:
+        if not content_sha256:
+            return None
+        target_category = (category or "").strip().casefold()
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT * FROM dataset_imports
+                WHERE content_sha256 = ? AND status IN ('pending', 'approved')
+                ORDER BY CASE status WHEN 'approved' THEN 0 ELSE 1 END, created_at DESC
+                """,
+                (content_sha256,),
+            ).fetchall()
+            for row in rows:
+                if target_category:
+                    try:
+                        extracted = json.loads(row["extracted_json"])
+                    except (TypeError, ValueError):
+                        continue
+                    row_category = str(extracted.get("category") or "").strip().casefold()
+                    if row_category != target_category:
+                        continue
+                if row["status"] == "approved":
+                    active = connection.execute(
+                        "SELECT 1 FROM approved_dataset_records WHERE import_id = ? LIMIT 1",
+                        (row["id"],),
+                    ).fetchone()
+                    if not active:
+                        continue
+                return self._serialize_import(row)
+        return None
+
     def create_import(
         self,
         filename: str,
@@ -293,8 +388,46 @@ class ManualUploadStore:
         original_path = target_dir / safe_name
         original_path.write_bytes(content)
         extracted = document.model_dump(mode="json")
+        target_category = str(extracted.get("category") or "").strip().casefold()
+        replaced_pending: list[tuple[str, str | None]] = []
 
         with self._connect() as connection:
+            pending_rows = connection.execute(
+                """
+                SELECT id, original_path, extracted_json
+                FROM dataset_imports
+                WHERE status = 'pending' AND record_key = ?
+                """,
+                (document.record_key,),
+            ).fetchall()
+            for pending_row in pending_rows:
+                try:
+                    pending_doc = json.loads(pending_row["extracted_json"])
+                except (TypeError, ValueError):
+                    continue
+                pending_category = (
+                    str(pending_doc.get("category") or "").strip().casefold()
+                )
+                if pending_category != target_category:
+                    continue
+                connection.execute(
+                    "DELETE FROM dataset_imports WHERE id = ?",
+                    (pending_row["id"],),
+                )
+                replaced_pending.append(
+                    (pending_row["id"], pending_row["original_path"])
+                )
+                self._audit_locked(
+                    connection,
+                    import_id,
+                    "replaced_pending",
+                    "system",
+                    {
+                        "replaced_import_id": pending_row["id"],
+                        "record_key": document.record_key,
+                    },
+                )
+
             row = connection.execute(
                 "SELECT document_json FROM approved_dataset_records WHERE record_key = ?",
                 (document.record_key,),
@@ -335,7 +468,12 @@ class ManualUploadStore:
                     "change_count": len(changes),
                 },
             )
-        return self.get_import(import_id)
+        for old_id, old_path in replaced_pending:
+            self._remove_upload_artifact(old_id, old_path)
+        result = self.get_import(import_id)
+        if result is not None:
+            result["replaced_pending_count"] = len(replaced_pending)
+        return result
 
     def list_imports(self, status: str | None = None) -> list[dict]:
         query = "SELECT * FROM dataset_imports"
@@ -469,28 +607,34 @@ class ManualUploadStore:
         cleaned = _clean_open_target(query)
         if not cleaned:
             return []
-        query_lower = cleaned.casefold()
+        query_lower = unicodedata.normalize("NFC", cleaned).casefold()
         query_norm = _normalize_lookup(cleaned)
+        query_folded = _normalize_lookup_folded(cleaned)
         query_tokens = [token for token in query_norm.split() if token]
+        query_folded_tokens = [token for token in query_folded.split() if token]
         if not query_norm:
             return []
 
         candidates = self.list_openable_files()
-        scored: list[tuple[tuple[int, int, int, int], dict]] = []
+        scored: list[tuple[tuple[float, int, int, int], dict]] = []
         for idx, item in enumerate(candidates):
             filename = item["filename"]
             stem = Path(filename).stem
             title = item.get("title", "")
             record_key = item.get("record_key", "")
-            filename_lower = filename.casefold()
-            stem_lower = stem.casefold()
+            filename_lower = unicodedata.normalize("NFC", filename).casefold()
+            stem_lower = unicodedata.normalize("NFC", stem).casefold()
             stem_norm = _normalize_lookup(stem)
             title_norm = _normalize_lookup(title)
             record_norm = _normalize_lookup(record_key)
             filename_norm = _normalize_lookup(filename)
+            stem_folded = _normalize_lookup_folded(stem)
+            title_folded = _normalize_lookup_folded(title)
+            record_folded = _normalize_lookup_folded(record_key)
+            filename_folded = _normalize_lookup_folded(filename)
             status_rank = 0 if item["status"] == "approved" else 1
 
-            tier: int | None = None
+            tier: float | None = None
             length_diff = 0
             if filename_lower == query_lower:
                 tier = 0
@@ -498,6 +642,12 @@ class ManualUploadStore:
                 tier = 1
             elif query_norm in {stem_norm, title_norm, record_norm}:
                 tier = 2
+            elif query_folded and query_folded in {
+                stem_folded,
+                title_folded,
+                record_folded,
+            }:
+                tier = 2.5
             elif (
                 query_norm in stem_norm
                 or query_norm in title_norm
@@ -509,12 +659,29 @@ class ManualUploadStore:
                     for value in (stem_norm, title_norm, filename_norm)
                     if query_norm in value
                 )
+            elif query_folded and (
+                query_folded in stem_folded
+                or query_folded in title_folded
+                or query_folded in filename_folded
+            ):
+                tier = 3.5
+                length_diff = min(
+                    abs(len(value) - len(query_folded))
+                    for value in (stem_folded, title_folded, filename_folded)
+                    if query_folded in value
+                )
             elif query_tokens and all(
                 token in f"{stem_norm} {title_norm} {filename_norm}".split()
                 for token in query_tokens
             ):
                 tier = 4
                 length_diff = abs(len(stem_norm) - len(query_norm))
+            elif query_folded_tokens and all(
+                token in f"{stem_folded} {title_folded} {filename_folded}".split()
+                for token in query_folded_tokens
+            ):
+                tier = 4.5
+                length_diff = abs(len(stem_folded) - len(query_folded))
 
             if tier is not None:
                 scored.append(((tier, status_rank, length_diff, idx), item))
@@ -1060,8 +1227,9 @@ class ManualUploadStore:
 
     @staticmethod
     def _safe_filename(filename: str) -> str:
-        candidate = Path(filename).name
-        cleaned = re.sub(r"[^A-Za-z0-9._ -]+", "_", candidate).strip(" .")
+        candidate = unicodedata.normalize("NFC", Path(filename).name)
+        cleaned = re.sub(r'[<>:"/\\|?*\x00-\x1f]+', "_", candidate)
+        cleaned = re.sub(r"\s+", " ", cleaned).strip(" .")
         return cleaned[:180] or "upload"
 
 
@@ -1144,7 +1312,7 @@ def render_dataset_document(document: dict) -> str:
 
 
 def _safe_slug(value: str) -> str:
-    return re.sub(r"[^A-Za-z0-9]+", "-", value).strip("-").casefold()
+    return re.sub(r"[^A-Za-z0-9]+", "-", _fold_vietnamese(value)).strip("-").casefold()
 
 
 def _utc_now() -> str:

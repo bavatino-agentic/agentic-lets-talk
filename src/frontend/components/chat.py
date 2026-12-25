@@ -3,6 +3,7 @@
 import re
 import threading
 import time
+import unicodedata
 import uuid
 from html import escape
 
@@ -40,8 +41,17 @@ def render_confidence(confidence: float) -> None:
     )
 
 
+def _fold_vietnamese(value: str) -> str:
+    normalized = unicodedata.normalize("NFC", value or "")
+    replaced = normalized.replace("đ", "d").replace("Đ", "D")
+    decomposed = unicodedata.normalize("NFD", replaced)
+    return "".join(ch for ch in decomposed if unicodedata.category(ch) != "Mn")
+
+
 def _normalize_source_key(value: str) -> str:
-    return re.sub(r"[^a-z0-9]+", " ", (value or "").casefold()).strip()
+    folded = unicodedata.normalize("NFC", value or "").casefold()
+    cleaned = re.sub(r"[^\w]+", " ", folded).replace("_", " ")
+    return re.sub(r"\s+", " ", cleaned).strip()
 
 
 def _lookup_source_link(doc_id: str, source_links: dict[str, dict]) -> dict | None:
@@ -52,6 +62,12 @@ def _lookup_source_link(doc_id: str, source_links: dict[str, dict]) -> dict | No
         return None
     for key, link in source_links.items():
         if _normalize_source_key(key) == normalized:
+            return link
+    folded = _normalize_source_key(_fold_vietnamese(doc_id))
+    if not folded:
+        return None
+    for key, link in source_links.items():
+        if _normalize_source_key(_fold_vietnamese(key)) == folded:
             return link
     return None
 

@@ -2,6 +2,7 @@
 
 import json
 import re
+import unicodedata
 
 from src.agent.settings import EDGE_CASES_FILE
 
@@ -34,7 +35,9 @@ def short_circuit_question(question: str) -> dict | None:
         if _matches_category(config[name], normalized):
             return _instant_response(_answer_for(config[name], normalized))
 
-    alphanumeric = re.sub(r"[^a-z0-9]+", "", normalized)
+    alphanumeric = "".join(
+        ch for ch in unicodedata.normalize("NFC", normalized) if ch.isalnum()
+    )
     words = normalized.split()
     if len(alphanumeric) < 3 or len(words) > 2 and len(set(words)) == 1:
         return _instant_response(config["noise"]["answer"])

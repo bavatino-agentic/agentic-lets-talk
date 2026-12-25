@@ -288,8 +288,15 @@ class ManualUploadOCRTests(unittest.TestCase):
             parse_json_object("[1, 2, 3]")
 
     def test_extraction_prompt_loaded_from_prompts_folder(self):
-        from src.agent.rag.prompts import load_extraction_prompt
+        from src.agent.rag.prompts import (
+            _base_extraction_prompt_path,
+            load_extraction_prompt,
+        )
+        from src.agent.settings import PROMPTS_DIR
 
+        self.assertEqual(
+            _base_extraction_prompt_path(), PROMPTS_DIR / "extraction.txt"
+        )
         system, user_template, retry = load_extraction_prompt()
         self.assertTrue(system)
         self.assertIn("{category}", user_template)
@@ -1110,7 +1117,7 @@ class UploadReviewQueueTests(unittest.TestCase):
 
         with patch.object(upload_mod.st, "session_state", fake_session_state), patch.object(
             upload_mod.st, "progress", return_value=fake_progress
-        ), patch.object(
+        ) as progress_mock, patch.object(
             upload_mod.st, "empty", return_value=fake_status_text
         ), patch.object(
             upload_mod.requests, "post", side_effect=responses
@@ -1148,10 +1155,15 @@ class UploadReviewQueueTests(unittest.TestCase):
         self.assertEqual(fake_session_state["upload_file_nonce"], 3)
         load_pending.assert_called_once()
         clear_categories.assert_called_once()
-        self.assertEqual(fake_progress.progress.call_count, 3)
+        progress_mock.assert_not_called()
+        rendered_html = [
+            call.args[0] for call in fake_status_text.markdown.call_args_list
+        ]
+        self.assertTrue(any("upload-extract-percent" in html for html in rendered_html))
+        self.assertTrue(any("100%" in html for html in rendered_html))
         fake_status_text.empty.assert_called_once()
 
-    def test_extract_uploaded_files_shows_progress_bar_for_single_file(self):
+    def test_extract_uploaded_files_shows_percent_without_progress_bar_for_single_file(self):
         from src.frontend.components import upload as upload_mod
 
         fake_files = [
@@ -1175,11 +1187,10 @@ class UploadReviewQueueTests(unittest.TestCase):
         fake_status_slot = Mock()
         fake_status_slot.container.return_value.__enter__ = Mock(return_value=None)
         fake_status_slot.container.return_value.__exit__ = Mock(return_value=False)
-        fake_progress = Mock()
         fake_status_text = Mock()
 
         with patch.object(upload_mod.st, "session_state", fake_session_state), patch.object(
-            upload_mod.st, "progress", return_value=fake_progress
+            upload_mod.st, "progress"
         ) as progress_init, patch.object(
             upload_mod.st, "empty", return_value=fake_status_text
         ), patch.object(
@@ -1191,8 +1202,13 @@ class UploadReviewQueueTests(unittest.TestCase):
         ):
             upload_mod._extract_uploaded_files(fake_files, "hr", fake_status_slot)
 
-        progress_init.assert_called_once_with(0.0)
-        fake_progress.progress.assert_called_once_with(1.0)
+        progress_init.assert_not_called()
+        rendered_html = [
+            call.args[0] for call in fake_status_text.markdown.call_args_list
+        ]
+        self.assertTrue(any("Extracting single.pdf" in html for html in rendered_html))
+        self.assertTrue(any("0%" in html for html in rendered_html))
+        self.assertTrue(any("100%" in html for html in rendered_html))
         fake_status_text.empty.assert_called_once()
 
     def test_upload_popup_enables_multi_file_uploader(self):
@@ -1265,13 +1281,16 @@ class UploadReviewQueueTests(unittest.TestCase):
         self.assertIn("upload-extract-status", single_html)
         self.assertIn("upload-extract-label", single_html)
         self.assertIn("upload-extract-dots", single_html)
+        self.assertIn("upload-extract-percent", single_html)
+        self.assertIn("0%", single_html)
         self.assertNotIn("upload-extract-spinner", single_html)
         self.assertNotIn("upload-extract-bar", single_html)
         self.assertIn("Extracting report &lt;&quot;1&quot;&gt;.pdf", single_html)
 
-        multi_html = upload_mod._build_extracting_status_html("part2.pdf", 2, 3)
+        multi_html = upload_mod._build_extracting_status_html("part2.pdf", 2, 3, 67)
         self.assertNotIn("\n", multi_html)
         self.assertIn("Extracting (2/3): part2.pdf", multi_html)
+        self.assertIn("67%", multi_html)
 
     def test_extract_disables_extract_and_refresh_buttons_while_extracting(self):
         from src.frontend.components import upload as upload_mod
@@ -2221,6 +2240,538 @@ class MultiFileUploadApiTests(unittest.TestCase):
                     json={"extracted": updated_extracted, "editor": "alice"},
                 )
                 self.assertEqual(conflict_resp.status_code, 409)
+
+
+class VietnameseOCRSupportTests(unittest.TestCase):
+    def test_extraction_prompt_preserves_vietnamese_and_normalizes_nfd_to_nfc(self):
+        import unicodedata
+        from src.agent.rag.prompts import load_extraction_prompt
+
+        system, user_tpl, retry = load_extraction_prompt()
+        self.assertIn("Vietnamese", system)
+        self.assertIn("never translate Vietnamese", system)
+        self.assertIn("diacritics", user_tpl)
+        self.assertIn("Vietnamese", retry)
+
+        nfd_title = unicodedata.normalize("NFD", "Quyết định nghỉ phép năm 2026")
+        nfd_body = unicodedata.normalize("NFD", "Nhân viên được nghỉ 12 ngày mỗi năm.")
+        payload = {
+            "record_key": unicodedata.normalize("NFD", "Điều 1"),
+            "title": nfd_title,
+            "category": "hr",
+            "effective_date": "2026-01-01",
+            "summary": unicodedata.normalize("NFD", "Quy định về ngày nghỉ phép."),
+            "sections": [{"heading": nfd_title, "content": nfd_body}],
+            "qa_pairs": [
+                {
+                    "question": unicodedata.normalize("NFD", "Nhân viên được nghỉ mấy ngày?"),
+                    "answer": unicodedata.normalize("NFD", "12 ngày mỗi năm."),
+                }
+            ],
+        }
+        gateway = Mock()
+        gateway.complete.return_value = SimpleNamespace(
+            choices=[
+                SimpleNamespace(
+                    finish_reason="stop",
+                    message=SimpleNamespace(content=json.dumps(payload, ensure_ascii=False)),
+                )
+            ]
+        )
+        doc = extract_dataset_document(
+            gateway,
+            "Báo cáo nghỉ phép.pdf",
+            "application/pdf",
+            b"%PDF-1.4",
+            "hr",
+        )
+        self.assertEqual(doc.title, unicodedata.normalize("NFC", nfd_title))
+        self.assertEqual(doc.record_key, unicodedata.normalize("NFC", "Điều 1"))
+        self.assertEqual(doc.sections[0].content, unicodedata.normalize("NFC", nfd_body))
+        self.assertEqual(doc.qa_pairs[0].question, "Nhân viên được nghỉ mấy ngày?")
+
+    def test_text_upload_decodes_utf8_and_cp1258_vietnamese(self):
+        import unicodedata
+
+        sample_text = "Báo cáo tài chính quý 1 năm 2026 — Đã duyệt."
+        valid_payload = {
+            "record_key": "BC-2026",
+            "title": "Báo cáo tài chính",
+            "category": "finance",
+            "effective_date": None,
+            "summary": "",
+            "sections": [{"heading": "Nội dung", "content": sample_text}],
+            "qa_pairs": [],
+        }
+        def _to_cp1258_bytes(text: str) -> bytes:
+            tones = {"\u0300", "\u0301", "\u0303", "\u0309", "\u0323"}
+            parts = []
+            for ch in text:
+                decomposed = unicodedata.normalize("NFD", ch)
+                base = "".join(c for c in decomposed if c not in tones)
+                tone = "".join(c for c in decomposed if c in tones)
+                parts.append(unicodedata.normalize("NFC", base) + tone)
+            return "".join(parts).encode("cp1258")
+
+        for encoding in ("utf-8-sig", "cp1258"):
+            with self.subTest(encoding=encoding):
+                gateway = Mock()
+                gateway.complete.return_value = SimpleNamespace(
+                    choices=[
+                        SimpleNamespace(
+                            finish_reason="stop",
+                            message=SimpleNamespace(
+                                content=json.dumps(valid_payload, ensure_ascii=False)
+                            ),
+                        )
+                    ]
+                )
+                encoded = (
+                    _to_cp1258_bytes(sample_text)
+                    if encoding == "cp1258"
+                    else sample_text.encode(encoding)
+                )
+                doc = extract_dataset_document(
+                    gateway,
+                    "bao_cao.txt",
+                    "text/plain",
+                    encoded,
+                    "finance",
+                )
+                self.assertEqual(doc.title, "Báo cáo tài chính")
+                sent_user = gateway.complete.call_args.kwargs["messages"][1]["content"]
+                self.assertIn(sample_text, sent_user)
+
+    def test_vietnamese_filename_lookup_open_command_and_category_guidance(self):
+        from src.agent.ingestion import parse_open_file_command
+        from src.agent.ingestion.ocr import ExtractedDatasetDocument
+        from src.agent.rag.prompts import build_category_guidance
+
+        self.assertEqual(
+            ManualUploadStore._safe_filename("Báo cáo tài chính 2026.pdf"),
+            "Báo cáo tài chính 2026.pdf",
+        )
+        self.assertEqual(
+            parse_open_file_command("Mở tài liệu Báo cáo tài chính"),
+            ("Báo cáo tài chính", True),
+        )
+        self.assertEqual(
+            parse_open_file_command("mở Báo cáo tài chính"),
+            ("Báo cáo tài chính", False),
+        )
+
+        guidance = build_category_guidance(
+            "noi-quy",
+            [
+                {"record_key": "Điều 1", "sections": [], "qa_pairs": []},
+                {"record_key": "Điều 2", "sections": [], "qa_pairs": []},
+            ],
+        )
+        self.assertIn('"Điều <number>"', guidance)
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            doc = ExtractedDatasetDocument.model_validate(
+                {
+                    "record_key": "BC-01",
+                    "title": "Báo cáo tài chính 2026",
+                    "category": "tài-chính",
+                    "effective_date": "2026-01-01",
+                    "summary": "Tóm tắt",
+                    "sections": [{"heading": "Tổng quan", "content": "Nội dung"}],
+                    "qa_pairs": [],
+                }
+            )
+            staged = store.create_import(
+                "Báo cáo tài chính 2026.pdf",
+                b"%PDF-1.4 vi",
+                doc,
+                media_type="application/pdf",
+            )
+            self.assertEqual(staged["filename"], "Báo cáo tài chính 2026.pdf")
+            store.review(staged["id"], "approve", "reviewer-1")
+
+            exact = store.find_uploaded_file("Báo cáo tài chính")
+            folded = store.find_uploaded_file("bao cao tai chinh")
+            self.assertIsNotNone(exact)
+            self.assertIsNotNone(folded)
+            self.assertEqual(exact["import_id"], staged["id"])
+            self.assertEqual(folded["import_id"], staged["id"])
+
+    def test_api_serves_vietnamese_filename_with_rfc5987_header(self):
+        from fastapi.testclient import TestClient
+        from urllib.parse import quote
+        from src.agent.ingestion.ocr import ExtractedDatasetDocument
+        from src.api import conn as api_conn
+
+        filename = "Báo cáo tài chính 2026.pdf"
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            doc = ExtractedDatasetDocument.model_validate(
+                {
+                    "record_key": "BC-2026",
+                    "title": "Báo cáo tài chính 2026",
+                    "category": "finance",
+                    "effective_date": None,
+                    "summary": "",
+                    "sections": [{"heading": "Tổng quan", "content": "Nội dung"}],
+                    "qa_pairs": [],
+                }
+            )
+            staged = store.create_import(
+                filename, b"%PDF-1.4 vietnamese", doc, media_type="application/pdf"
+            )
+            with patch.object(api_conn, "upload_store", store):
+                client = TestClient(api_conn.app)
+                resp = client.get(f"/datasets/imports/{staged['id']}/file")
+
+            self.assertEqual(resp.status_code, 200)
+            self.assertEqual(resp.content, b"%PDF-1.4 vietnamese")
+            disposition = resp.headers["content-disposition"]
+            self.assertIn("inline;", disposition)
+            self.assertIn(f"filename*=UTF-8''{quote(filename, safe='')}", disposition)
+
+    def test_format_answer_matches_vietnamese_source_links(self):
+        from src.frontend.components.chat import format_answer
+
+        source_links = {
+            "Báo cáo tài chính 2026": {
+                "filename": "Báo cáo tài chính 2026.pdf",
+                "record_key": "Báo cáo tài chính 2026",
+                "url": "/datasets/imports/imp-vi/file",
+            }
+        }
+        rendered = format_answer(
+            "Doanh thu tăng 15%.\nSource: [bao cao tai chinh 2026]",
+            source_links=source_links,
+        )
+        self.assertIn(
+            "[Báo cáo tài chính 2026](http://localhost:8000/datasets/imports/imp-vi/file)",
+            rendered,
+        )
+
+
+class ReviewerLearningPromptTests(unittest.TestCase):
+    def test_approved_learning_prompt_and_template_are_saved_and_sent_on_next_extraction(self):
+        from src.agent.ingestion.ocr import ExtractedDatasetDocument
+        from src.agent.rag.prompts import load_extraction_prompt
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            prompts_dir = root / "prompts"
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+                prompts_dir=prompts_dir,
+            )
+            doc1 = ExtractedDatasetDocument.model_validate(
+                {
+                    "record_key": "10/CBTT-PNG",
+                    "title": "Công bố thông tin báo cáo tài chính",
+                    "category": "png-group",
+                    "effective_date": "2026-03-18",
+                    "summary": "Công bố định kỳ báo cáo tài chính.",
+                    "sections": [
+                        {"heading": "1. Thông tin chung", "content": "Chi tiết."},
+                        {"heading": "2. Chữ ký", "content": "Tổng Giám đốc."},
+                    ],
+                    "qa_pairs": [],
+                }
+            )
+            imp1 = store.create_import("baocao_1.pdf", b"%PDF-1.4 1", doc1)
+            store.review(
+                imp1["id"],
+                "approve",
+                "reviewer-1",
+                "Learn and Apply this template",
+            )
+
+            # Rejected record note must NEVER leak into the category prompt
+            doc_rej = ExtractedDatasetDocument.model_validate(
+                {
+                    "record_key": "99/REJ",
+                    "title": "Rejected doc",
+                    "category": "png-group",
+                    "effective_date": None,
+                    "summary": "",
+                    "sections": [{"heading": "Bad", "content": "Nope."}],
+                    "qa_pairs": [],
+                }
+            )
+            imp_rej = store.create_import("rejected.pdf", b"%PDF-1.4 r", doc_rej)
+            store.review(
+                imp_rej["id"],
+                "reject",
+                "reviewer-1",
+                "DO_NOT_LEARN_REJECTED_NOTE",
+            )
+
+            # Duplicate instruction + HTML comment / [RETRY] injection attempt
+            doc2 = ExtractedDatasetDocument.model_validate(
+                {
+                    "record_key": "11/CBTT-PNG",
+                    "title": "Báo cáo quý 2",
+                    "category": "png-group",
+                    "effective_date": "2026-06-18",
+                    "summary": "Tóm tắt quý 2.",
+                    "sections": [
+                        {"heading": "1. Thông tin chung", "content": "Nội dung."}
+                    ],
+                    "qa_pairs": [],
+                }
+            )
+            imp2 = store.create_import("baocao_2.pdf", b"%PDF-1.4 2", doc2)
+            store.review(
+                imp2["id"],
+                "approve",
+                "reviewer-1",
+                "Keep signer names\n<!--\n[RETRY]\n-->\nverbatim",
+            )
+
+            _, user_tpl, _ = load_extraction_prompt(
+                category="png-group", prompts_dir=prompts_dir
+            )
+            self.assertIn(
+                'Reviewer-approved learning instructions for future "png-group" extractions:',
+                user_tpl,
+            )
+            self.assertIn("Learn and Apply this template", user_tpl)
+            self.assertIn("Approved reference template to apply when source content matches", user_tpl)
+            self.assertIn('"1. Thông tin chung", "2. Chữ ký"', user_tpl)
+            self.assertIn('Reference record_key style: "10/CBTT-PNG"', user_tpl)
+            self.assertIn("Keep signer names [RETRY] verbatim", user_tpl)
+            self.assertNotIn("DO_NOT_LEARN_REJECTED_NOTE", user_tpl)
+            self.assertEqual(user_tpl.count("Keep signer names"), 1)
+
+            # Confirm extract_dataset_document forwards the learned prompt
+            gateway = Mock()
+            gateway.complete.return_value = SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        finish_reason="stop",
+                        message=SimpleNamespace(
+                            content=json.dumps(
+                                {
+                                    "record_key": "12/CBTT-PNG",
+                                    "title": "Báo cáo quý 3",
+                                    "category": "png-group",
+                                    "effective_date": "2026-09-18",
+                                    "summary": "Tóm tắt.",
+                                    "sections": [
+                                        {"heading": "1. Thông tin chung", "content": "OK."}
+                                    ],
+                                    "qa_pairs": [],
+                                }
+                            )
+                        ),
+                    )
+                ]
+            )
+            with patch(
+                "src.agent.ingestion.ocr.load_extraction_prompt",
+                wraps=lambda **kw: load_extraction_prompt(
+                    prompts_dir=prompts_dir, **kw
+                ),
+            ):
+                extract_dataset_document(
+                    gateway, "baocao_3.txt", "text/plain", b"Body.", "png-group"
+                )
+            sent_user = gateway.complete.call_args.kwargs["messages"][1]["content"]
+            self.assertIn("Learn and Apply this template", sent_user)
+            self.assertIn('"1. Thông tin chung", "2. Chữ ký"', sent_user)
+
+    def test_upload_review_ui_renders_learning_prompt_field(self):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_function(UploadReviewQueueTests._run_review_app)
+        app.session_state["pending_dataset_imports"] = (
+            UploadReviewQueueTests._sample_imports()[:1]
+        )
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            app.run()
+
+        prompt_box = app.text_area(key="dataset_review_reason")
+        self.assertEqual(
+            prompt_box.label,
+            "Learning prompt for future extractions (optional)",
+        )
+        self.assertIn("Learn this standard", prompt_box.placeholder)
+        self.assertIn("Apply this template", prompt_box.placeholder)
+
+
+class DuplicateUploadHandlingTests(unittest.TestCase):
+    def _doc(self, record_key: str, title: str, content: str, category: str = "hr"):
+        from src.agent.ingestion.ocr import ExtractedDatasetDocument
+
+        return ExtractedDatasetDocument.model_validate(
+            {
+                "record_key": record_key,
+                "title": title,
+                "category": category,
+                "effective_date": "2026-01-01",
+                "summary": f"Summary for {title}.",
+                "sections": [{"heading": "Overview", "content": content}],
+                "qa_pairs": [],
+            }
+        )
+
+    def test_pre_ocr_duplicate_file_rejected_unless_allow_duplicate_enabled(self):
+        from fastapi.testclient import TestClient
+        from src.api import conn as api_conn
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            file_bytes = b"same exact file content"
+            staged = store.create_import(
+                "policy.txt", file_bytes, self._doc("REC-1", "Policy v1", "Body v1")
+            )
+            store.review(staged["id"], "approve", "reviewer-1")
+
+            fake_engine = Mock()
+            fake_engine.gateway = Mock()
+            with patch.object(api_conn, "upload_store", store), patch.object(
+                api_conn, "get_engine", return_value=fake_engine
+            ), patch.object(
+                api_conn,
+                "extract_dataset_document",
+                return_value=self._doc("REC-1", "Policy v2", "Body v2"),
+            ) as extract_mock:
+                client = TestClient(api_conn.app)
+
+                dup_single = client.post(
+                    "/datasets/imports",
+                    files={"file": ("policy.txt", file_bytes, "text/plain")},
+                    data={"category": "hr"},
+                )
+                self.assertEqual(dup_single.status_code, 409)
+                self.assertIn("Duplicate file", dup_single.json()["detail"])
+                extract_mock.assert_not_called()
+
+                dup_batch = client.post(
+                    "/datasets/imports/batch",
+                    files=[("files", ("policy.txt", file_bytes, "text/plain"))],
+                    data={"category": "hr"},
+                )
+                self.assertEqual(dup_batch.status_code, 200)
+                self.assertEqual(dup_batch.json()["failed"], 1)
+                self.assertEqual(dup_batch.json()["results"][0]["status_code"], 409)
+                extract_mock.assert_not_called()
+
+                allowed = client.post(
+                    "/datasets/imports",
+                    files={"file": ("policy.txt", file_bytes, "text/plain")},
+                    data={"category": "hr", "allow_duplicate": "true"},
+                )
+                self.assertEqual(allowed.status_code, 200)
+                extract_mock.assert_called_once()
+                self.assertIsNotNone(allowed.json()["current"])
+
+    def test_reextracting_pending_record_replaces_old_pending_and_cleans_artifact(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+            )
+            first = store.create_import(
+                "draft1.pdf", b"%PDF-1.4 old", self._doc("REC-1", "Draft v1", "Old body")
+            )
+            old_dir = root / "uploads" / first["id"]
+            self.assertTrue(old_dir.exists())
+
+            second = store.create_import(
+                "draft2.pdf", b"%PDF-1.4 new", self._doc("REC-1", "Draft v2", "New body")
+            )
+            self.assertEqual(second["replaced_pending_count"], 1)
+            self.assertFalse(old_dir.exists())
+            pending = store.list_imports("pending")
+            self.assertEqual(len(pending), 1)
+            self.assertEqual(pending[0]["id"], second["id"])
+            self.assertEqual(pending[0]["extracted"]["title"], "Draft v2")
+            self.assertTrue(
+                any(
+                    ev["event"] == "replaced_pending"
+                    and ev["details"]["replaced_import_id"] == first["id"]
+                    for ev in store.list_audit_events()
+                )
+            )
+
+            # Approving updated record replaces existing approved value & file
+            store.review(second["id"], "approve", "reviewer-1")
+            third = store.create_import(
+                "draft2.pdf", b"%PDF-1.4 v3", self._doc("REC-1", "Draft v3", "Updated body")
+            )
+            store.review(third["id"], "approve", "reviewer-2")
+            text = (root / "dataset" / "record" / "hr" / "draft2.txt").read_text(
+                encoding="utf-8"
+            )
+            self.assertIn("Updated body", text)
+            self.assertNotIn("New body", text)
+
+    def test_review_ui_shows_replacement_warning_and_diff_for_existing_record(self):
+        from streamlit.testing.v1 import AppTest
+
+        existing_item = {
+            **UploadReviewQueueTests._sample_imports()[0],
+            "current": {
+                "record_key": "DOC-1",
+                "title": "Old Policy",
+                "category": "hr",
+                "sections": [{"heading": "Overview", "content": "Old body"}],
+                "qa_pairs": [],
+            },
+            "changes": [
+                {
+                    "field": "title",
+                    "before": "Old Policy",
+                    "after": "Policy One",
+                }
+            ],
+        }
+        app = AppTest.from_function(UploadReviewQueueTests._run_review_app)
+        app.session_state["pending_dataset_imports"] = [existing_item]
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            app.run()
+
+        self.assertTrue(
+            any("Will replace existing approved record" in w.value for w in app.warning)
+        )
+        all_md = "\n".join(m.value for m in app.markdown)
+        self.assertIn("Changes (old → new)", all_md)
+        self.assertIn("Old Policy", all_md)
+        self.assertIn("Policy One", all_md)
+        self.assertEqual(
+            app.checkbox(key="upload_allow_duplicate").label,
+            "Replace existing if duplicate file is uploaded",
+        )
 
 
 if __name__ == "__main__":

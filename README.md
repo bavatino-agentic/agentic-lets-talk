@@ -26,7 +26,8 @@ lets-talk/
 │   ├── prompts/
 │   │   ├── system.txt                  <- Runtime assistant system prompt
 │   │   ├── user_template.txt           <- Runtime assistant user template
-│   │   └── cooking/                    <- OCR extraction & category-learned prompts (gitignored)
+│   │   ├── extraction.txt              <- Base OCR extraction prompt
+│   │   └── cooking/                    <- Category-learned OCR prompts (gitignored)
 │   ├── index_store/                    <- Auto-created persistent vector index
 │   └── tts_cache/                      <- Auto-created bounded TTS audio cache (gitignored)
 ├── notebooks/                          <- Optional exploration and learning notebooks
@@ -184,19 +185,30 @@ The Streamlit **Upload Document** drawer, opened from the chat composer,
 supports single and multi-file uploads (`POST /datasets/imports` and
 `POST /datasets/imports/batch`) for PNG, JPEG, PDF, TXT, CSV, and Markdown files.
 A searchable **Category** selector lets you pick an existing category or type a
-new one, and an extraction progress bar displays for one or more files. The
+new one, and a live extraction percentage displays inline for one or more files. The
 configured Gemini-compatible vision model:
 
 1. OCRs each upload using schema-constrained extraction (with an automatic
    `json_object` retry fallback) and category-learned extraction prompts under
    `data/prompts/cooking/<category>.txt`, which are updated automatically from
-   approved records.
-2. Matches the stable `record_key` against previously approved records.
-3. Produces field-level differences and stages the import in SQLite.
+   approved records. Multilingual and Vietnamese documents are supported: the
+   original language, diacritics/tone marks, and Vietnamese filenames are
+   preserved end-to-end (including NFC normalization and UTF-8 / UTF-16 / CP1258
+   text decoding).
+2. Checks for exact duplicate files (by SHA-256 within the same category)
+   before calling OCR and returns HTTP `409` unless **Replace existing** is
+   enabled (`allow_duplicate=true`).
+3. Matches the stable `record_key` against pending and approved records:
+   re-extracting a pending record replaces the old pending draft automatically,
+   while matching an approved record computes field-level differences (`old → new`)
+   and displays a replacement warning in the review card before approval.
 4. Supports inline editing of staged extractions with Undo/Redo/Cancel/Save
    (`PUT /datasets/imports/{import_id}`) and single or batch approve/reject
    (`POST /datasets/imports/{import_id}/review`,
-   `POST /datasets/imports/review-batch`).
+   `POST /datasets/imports/review-batch`), with an optional **Learning prompt**
+   on approval (for example, `"Learn this standard"`, `"Apply this template"`, or
+   `"Learn and Apply this template"`) that is persisted into
+   `data/prompts/cooking/<category>.txt` for future extractions.
 5. Writes approved content as section-aware text into
    `data/dataset/record/<category>/<original-name>.txt` and refreshes ChromaDB,
    BGE embeddings, BM25, and reranking. The original uploaded extension is
@@ -385,7 +397,7 @@ The chatbot opens in your browser at <http://localhost:8501>
 - Each answer shows the source document (clickable for uploaded files), confidence level, and inline Text-to-Speech playback controls
 - Reuse any previous question with the quick copy-to-input button on user message bubbles
 - Switch between light and dark themes using the toolbar toggle (persisted in browser storage/cookies)
-- Open the **Upload Document** drawer from the composer to stage, edit, preview, approve, or reject uploaded documents (with a live progress bar for single and multi-file extraction)
+- Open the **Upload Document** drawer from the composer to stage, edit, preview, approve, or reject uploaded documents (with a live extraction percentage indicator for single and multi-file extraction)
 - Chat history is saved locally in plaintext in `data/chat_history.sqlite3`, shared by all users of this app instance, and excluded from Git. Use the **My conversations** sidebar to search or reopen a chat; **New conversation** starts a separate conversation.
 
 Try these:
@@ -424,7 +436,7 @@ The application accepts any OpenAI-compatible API through these variables:
 | Uploaded documents | Use the **Upload Document** drawer; approved files are stored under `data/dataset/record/<category>/` |
 | Welcome suggestions | Edit `data/dataset/system/suggestions.json` |
 | Edge cases & policies | Edit `data/dataset/system/edge_cases.json` and `data/dataset/system/policies.json` |
-| OCR extraction prompts | Configure `PROMPT_VERSION` in `src/agent/settings.py` and prompts under `data/prompts/cooking/` |
+| OCR extraction prompts | Edit base prompt `data/prompts/extraction.txt`; category-learned prompts are stored under `data/prompts/cooking/` (via `PROMPT_VERSION` in `src/agent/settings.py`) |
 | Chunk size | `CHUNK_SIZE` in `src/agent/settings.py` (300 for short support documents, 600 for longer docs) |
 | Product name | `product_name=` in `src/agent/rag/pipeline.py` `query()` method |
 | Persona + rules | Edit `data/prompts/system.txt` and `data/prompts/user_template.txt` |

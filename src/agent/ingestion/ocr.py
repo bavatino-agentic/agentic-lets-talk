@@ -3,6 +3,7 @@
 import base64
 import json
 import re
+import unicodedata
 from pathlib import Path
 
 from pydantic import BaseModel, Field, ValidationError, field_validator
@@ -40,7 +41,7 @@ class ExtractedDatasetDocument(BaseModel):
     @field_validator("record_key")
     @classmethod
     def clean_record_key(cls, value: str) -> str:
-        cleaned = re.sub(r"\s+", " ", value).strip()
+        cleaned = re.sub(r"\s+", " ", _normalize_unicode(value)).strip()
         if not cleaned:
             raise ValueError("record_key cannot be blank")
         return cleaned
@@ -124,13 +125,38 @@ def _extract_response_text(response) -> tuple[str, str | None]:
     return str(content).strip(), finish_reason
 
 
+def _normalize_unicode(value: str) -> str:
+    return unicodedata.normalize("NFC", value)
+
+
+def _decode_text_upload(content: bytes) -> str:
+    if content.startswith((b"\xff\xfe", b"\xfe\xff")):
+        try:
+            return _normalize_unicode(content.decode("utf-16"))
+        except UnicodeDecodeError as exc:
+            raise ValueError("The uploaded text document is not valid UTF-8.") from exc
+    try:
+        return _normalize_unicode(content.decode("utf-8-sig"))
+    except UnicodeDecodeError as utf8_exc:
+        if b"\x00" in content:
+            raise ValueError(
+                "The uploaded text document is not valid UTF-8."
+            ) from utf8_exc
+        try:
+            return _normalize_unicode(content.decode("cp1258"))
+        except UnicodeDecodeError as exc:
+            raise ValueError(
+                "The uploaded text document is not valid UTF-8."
+            ) from exc
+
+
 def _coerce_text(value) -> str:
     if value is None:
         return ""
     if isinstance(value, list):
         items = [_coerce_text(item) for item in value]
         return "\n".join(item for item in items if item)
-    return str(value).strip()
+    return _normalize_unicode(str(value)).strip()
 
 
 def _split_text_chunks(text: str, max_length: int) -> list[str]:
@@ -165,17 +191,19 @@ def _normalize_extracted_payload(
         if isinstance(only_value, dict):
             payload = only_value
 
-    stem = Path(filename).stem.strip() or "upload"
-    record_key = re.sub(r"\s+", " ", _coerce_text(payload.get("record_key"))).strip()
+    stem = _normalize_unicode(Path(filename).stem).strip() or "upload"
+    record_key = re.sub(
+        r"\s+", " ", _normalize_unicode(_coerce_text(payload.get("record_key")))
+    ).strip()
     if not record_key:
         record_key = stem
     record_key = record_key[:200]
 
-    title = _coerce_text(payload.get("title")) or record_key or stem
+    title = _normalize_unicode(_coerce_text(payload.get("title"))) or record_key or stem
     title = title[:300]
 
-    effective_date = _coerce_text(payload.get("effective_date")) or None
-    summary = _coerce_text(payload.get("summary"))
+    effective_date = _normalize_unicode(_coerce_text(payload.get("effective_date"))) or None
+    summary = _normalize_unicode(_coerce_text(payload.get("summary")))
 
     raw_qa_pairs = payload.get("qa_pairs")
     qa_pairs: list[dict] = []
@@ -183,10 +211,10 @@ def _normalize_extracted_payload(
         for item in raw_qa_pairs:
             if not isinstance(item, dict):
                 continue
-            question = _coerce_text(item.get("question"))[:2000]
+            question = _normalize_unicode(_coerce_text(item.get("question")))[:2000]
             if not question:
                 continue
-            answer = _coerce_text(item.get("answer"))[:20000]
+            answer = _normalize_unicode(_coerce_text(item.get("answer")))[:20000]
             qa_pairs.append({"question": question, "answer": answer})
             if len(qa_pairs) >= 500:
                 break
@@ -201,10 +229,14 @@ def _normalize_extracted_payload(
     sections: list[dict] = []
     for idx, item in enumerate(section_entries, start=1):
         if isinstance(item, dict):
-            content = _coerce_text(item.get("content"))
-            heading = _coerce_text(item.get("heading")) or title or f"Section {idx}"
+            content = _normalize_unicode(_coerce_text(item.get("content")))
+            heading = (
+                _normalize_unicode(_coerce_text(item.get("heading")))
+                or title
+                or f"Section {idx}"
+            )
         elif isinstance(item, str):
-            content = item.strip()
+            content = _normalize_unicode(item).strip()
             heading = title or f"Section {idx}"
         else:
             continue
@@ -297,10 +329,7 @@ def extract_dataset_document(
     if media_type in TEXT_MEDIA_TYPES or filename.lower().endswith(
         (".txt", ".csv", ".md")
     ):
-        try:
-            source_text = content.decode("utf-8-sig")
-        except UnicodeDecodeError as exc:
-            raise ValueError("The uploaded text document is not valid UTF-8.") from exc
+        source_text = _decode_text_upload(content)
         if len(source_text) > MAX_TEXT_INPUT:
             raise ValueError("The uploaded text exceeds the extraction limit.")
         user_content: str | list[dict] = f"{prompt}\n\nFilename: {filename}\n\n{source_text}"
