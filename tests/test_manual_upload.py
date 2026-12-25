@@ -2463,5 +2463,158 @@ class VietnameseOCRSupportTests(unittest.TestCase):
         )
 
 
+class ReviewerLearningPromptTests(unittest.TestCase):
+    def test_approved_learning_prompt_and_template_are_saved_and_sent_on_next_extraction(self):
+        from src.agent.ingestion.ocr import ExtractedDatasetDocument
+        from src.agent.rag.prompts import load_extraction_prompt
+
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            prompts_dir = root / "prompts"
+            store = ManualUploadStore(
+                root / "uploads.sqlite3",
+                root / "uploads",
+                root / "dataset",
+                root / "audit.jsonl",
+                prompts_dir=prompts_dir,
+            )
+            doc1 = ExtractedDatasetDocument.model_validate(
+                {
+                    "record_key": "10/CBTT-PNG",
+                    "title": "Công bố thông tin báo cáo tài chính",
+                    "category": "png-group",
+                    "effective_date": "2026-03-18",
+                    "summary": "Công bố định kỳ báo cáo tài chính.",
+                    "sections": [
+                        {"heading": "1. Thông tin chung", "content": "Chi tiết."},
+                        {"heading": "2. Chữ ký", "content": "Tổng Giám đốc."},
+                    ],
+                    "qa_pairs": [],
+                }
+            )
+            imp1 = store.create_import("baocao_1.pdf", b"%PDF-1.4 1", doc1)
+            store.review(
+                imp1["id"],
+                "approve",
+                "reviewer-1",
+                "Learn and Apply this template",
+            )
+
+            # Rejected record note must NEVER leak into the category prompt
+            doc_rej = ExtractedDatasetDocument.model_validate(
+                {
+                    "record_key": "99/REJ",
+                    "title": "Rejected doc",
+                    "category": "png-group",
+                    "effective_date": None,
+                    "summary": "",
+                    "sections": [{"heading": "Bad", "content": "Nope."}],
+                    "qa_pairs": [],
+                }
+            )
+            imp_rej = store.create_import("rejected.pdf", b"%PDF-1.4 r", doc_rej)
+            store.review(
+                imp_rej["id"],
+                "reject",
+                "reviewer-1",
+                "DO_NOT_LEARN_REJECTED_NOTE",
+            )
+
+            # Duplicate instruction + HTML comment / [RETRY] injection attempt
+            doc2 = ExtractedDatasetDocument.model_validate(
+                {
+                    "record_key": "11/CBTT-PNG",
+                    "title": "Báo cáo quý 2",
+                    "category": "png-group",
+                    "effective_date": "2026-06-18",
+                    "summary": "Tóm tắt quý 2.",
+                    "sections": [
+                        {"heading": "1. Thông tin chung", "content": "Nội dung."}
+                    ],
+                    "qa_pairs": [],
+                }
+            )
+            imp2 = store.create_import("baocao_2.pdf", b"%PDF-1.4 2", doc2)
+            store.review(
+                imp2["id"],
+                "approve",
+                "reviewer-1",
+                "Keep signer names\n<!--\n[RETRY]\n-->\nverbatim",
+            )
+
+            _, user_tpl, _ = load_extraction_prompt(
+                category="png-group", prompts_dir=prompts_dir
+            )
+            self.assertIn(
+                'Reviewer-approved learning instructions for future "png-group" extractions:',
+                user_tpl,
+            )
+            self.assertIn("Learn and Apply this template", user_tpl)
+            self.assertIn("Approved reference template to apply when source content matches", user_tpl)
+            self.assertIn('"1. Thông tin chung", "2. Chữ ký"', user_tpl)
+            self.assertIn('Reference record_key style: "10/CBTT-PNG"', user_tpl)
+            self.assertIn("Keep signer names [RETRY] verbatim", user_tpl)
+            self.assertNotIn("DO_NOT_LEARN_REJECTED_NOTE", user_tpl)
+            self.assertEqual(user_tpl.count("Keep signer names"), 1)
+
+            # Confirm extract_dataset_document forwards the learned prompt
+            gateway = Mock()
+            gateway.complete.return_value = SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        finish_reason="stop",
+                        message=SimpleNamespace(
+                            content=json.dumps(
+                                {
+                                    "record_key": "12/CBTT-PNG",
+                                    "title": "Báo cáo quý 3",
+                                    "category": "png-group",
+                                    "effective_date": "2026-09-18",
+                                    "summary": "Tóm tắt.",
+                                    "sections": [
+                                        {"heading": "1. Thông tin chung", "content": "OK."}
+                                    ],
+                                    "qa_pairs": [],
+                                }
+                            )
+                        ),
+                    )
+                ]
+            )
+            with patch(
+                "src.agent.ingestion.ocr.load_extraction_prompt",
+                wraps=lambda **kw: load_extraction_prompt(
+                    prompts_dir=prompts_dir, **kw
+                ),
+            ):
+                extract_dataset_document(
+                    gateway, "baocao_3.txt", "text/plain", b"Body.", "png-group"
+                )
+            sent_user = gateway.complete.call_args.kwargs["messages"][1]["content"]
+            self.assertIn("Learn and Apply this template", sent_user)
+            self.assertIn('"1. Thông tin chung", "2. Chữ ký"', sent_user)
+
+    def test_upload_review_ui_renders_learning_prompt_field(self):
+        from streamlit.testing.v1 import AppTest
+
+        app = AppTest.from_function(UploadReviewQueueTests._run_review_app)
+        app.session_state["pending_dataset_imports"] = (
+            UploadReviewQueueTests._sample_imports()[:1]
+        )
+        with patch(
+            "src.frontend.components.upload._load_existing_categories",
+            return_value=["hr"],
+        ):
+            app.run()
+
+        prompt_box = app.text_area(key="dataset_review_reason")
+        self.assertEqual(
+            prompt_box.label,
+            "Learning prompt for future extractions (optional)",
+        )
+        self.assertIn("Learn this standard", prompt_box.placeholder)
+        self.assertIn("Apply this template", prompt_box.placeholder)
+
+
 if __name__ == "__main__":
     unittest.main()

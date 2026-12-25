@@ -4,6 +4,7 @@ from collections import Counter
 import os
 from pathlib import Path
 import re
+import unicodedata
 
 from src.agent.settings import PROMPTS_DIR, PROMPT_VERSION
 
@@ -19,6 +20,59 @@ _RECORD_PREFIX_PATTERN = re.compile(r"^([^\W\d_](?:[^\W\d_]|[\s_-])*?)\s*(\d+)$"
 _NUMBERED_HEADING_PATTERN = re.compile(r"^\d+(?:\.\d+)*[.)]?\s+")
 _ISO_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _ISO_MONTH_PATTERN = re.compile(r"^\d{4}-\d{2}$")
+_TEMPLATE_DIRECTIVE_PATTERN = re.compile(
+    r"(?:\b(?:learn|apply|follow|use|keep|reuse|match|mirror|copy)\b"
+    r".*\b(?:standard|template|format|structure|style|layout|pattern|convention)\b"
+    r"|(?:học|áp\s+dụng|theo|giữ).*(?:chuẩn|mẫu|định\s+dạng|cấu\s+trúc))",
+    flags=re.IGNORECASE,
+)
+_MAX_REVIEWER_INSTRUCTIONS = 10
+_MAX_INSTRUCTION_CHARS = 500
+
+
+def _sanitize_instruction(text: str) -> str:
+    cleaned = unicodedata.normalize("NFC", text or "")
+    cleaned = cleaned.replace("<!--", "").replace("-->", "")
+    cleaned = re.sub(r"\s+", " ", cleaned).strip()
+    if len(cleaned) > _MAX_INSTRUCTION_CHARS:
+        cleaned = cleaned[:_MAX_INSTRUCTION_CHARS].rstrip()
+    return cleaned
+
+
+def _format_reference_template(document: dict) -> list[str]:
+    lines: list[str] = []
+    record_key = _sanitize_instruction(str(document.get("record_key") or ""))
+    title = _sanitize_instruction(str(document.get("title") or ""))
+    effective_date = _sanitize_instruction(str(document.get("effective_date") or ""))
+    if record_key:
+        lines.append(f'- Reference record_key style: "{record_key}"')
+    if title:
+        lines.append(f'- Reference title style: "{title}"')
+    if effective_date:
+        lines.append(f'- Reference effective_date style: "{effective_date}"')
+    headings = [
+        _sanitize_instruction(str(sec.get("heading") or ""))
+        for sec in (document.get("sections") or [])
+        if isinstance(sec, dict) and _sanitize_instruction(str(sec.get("heading") or ""))
+    ]
+    if headings:
+        quoted = ", ".join(f'"{h}"' for h in headings[:15])
+        lines.append(f"- Reference section order/headings: {quoted}")
+    summary = _sanitize_instruction(str(document.get("summary") or ""))
+    lines.append(
+        "- Reference summary: Include a concise factual summary."
+        if summary
+        else '- Reference summary: Leave as "" when no overview summary is present.'
+    )
+    qa_pairs = [
+        q for q in (document.get("qa_pairs") or []) if isinstance(q, dict)
+    ]
+    lines.append(
+        "- Reference qa_pairs: Extract printed questions and answers/choices verbatim."
+        if qa_pairs
+        else "- Reference qa_pairs: Keep as [] unless the document contains printed questions."
+    )
+    return lines
 
 
 def load_prompts(version: str | None = None) -> tuple[str, str]:
@@ -98,7 +152,11 @@ def load_extraction_prompt(
     return _parse_extraction_prompt(raw, prompt_path)
 
 
-def build_category_guidance(category: str, approved_records: list[dict]) -> str:
+def build_category_guidance(
+    category: str,
+    approved_records: list[dict],
+    reviewer_instructions: list[dict] | None = None,
+) -> str:
     """Summarize structural extraction conventions from approved records."""
     count = len(approved_records)
     lines = [
@@ -222,6 +280,55 @@ def build_category_guidance(category: str, approved_records: list[dict]) -> str:
                 '- qa_pairs: Extract printed questions with printed answers/choices (one choice per line), or "" for open-ended questions.'
             )
 
+    if reviewer_instructions:
+        deduped_reversed: list[tuple[str, dict]] = []
+        seen_instructions: set[str] = set()
+        for entry in reversed(reviewer_instructions):
+            if not isinstance(entry, dict):
+                continue
+            sanitized = _sanitize_instruction(str(entry.get("instruction") or ""))
+            if not sanitized:
+                continue
+            key = sanitized.casefold()
+            if key in seen_instructions:
+                continue
+            seen_instructions.add(key)
+            doc = entry.get("document") if isinstance(entry.get("document"), dict) else {}
+            deduped_reversed.append((sanitized, doc))
+            if len(deduped_reversed) >= _MAX_REVIEWER_INSTRUCTIONS:
+                break
+
+        if deduped_reversed:
+            ordered = list(reversed(deduped_reversed))
+            lines.append("")
+            lines.append(
+                f'Reviewer-approved learning instructions for future "{category}" extractions:'
+            )
+            for instruction, doc in ordered:
+                rec_key = _sanitize_instruction(str(doc.get("record_key") or ""))
+                rec_title = _sanitize_instruction(str(doc.get("title") or ""))
+                if rec_key and rec_title:
+                    ctx = f'Record "{rec_key}" — "{rec_title}"'
+                elif rec_key or rec_title:
+                    ctx = f'Record "{rec_key or rec_title}"'
+                else:
+                    ctx = "Approved record"
+                lines.append(f"- [{ctx}]: {instruction}")
+
+            template_doc: dict | None = None
+            for instruction, doc in reversed(ordered):
+                if doc and _TEMPLATE_DIRECTIVE_PATTERN.search(instruction):
+                    template_doc = doc
+                    break
+            if template_doc:
+                template_lines = _format_reference_template(template_doc)
+                if template_lines:
+                    lines.append("")
+                    lines.append(
+                        "Approved reference template to apply when source content matches (never invent missing facts):"
+                    )
+                    lines.extend(template_lines)
+
     return "\n".join(lines)
 
 
@@ -245,6 +352,7 @@ def upsert_category_extraction_prompt(
     approved_records: list[dict],
     prompts_dir: Path = PROMPTS_DIR,
     base_version: str = PROMPT_VERSION,
+    reviewer_instructions: list[dict] | None = None,
 ) -> Path | None:
     """Create or update data/prompts/<base_version>/<category>.txt from approved records."""
     if not approved_records:
@@ -256,7 +364,9 @@ def upsert_category_extraction_prompt(
         return None
 
     slug = (category or "").strip().casefold()
-    guidance = build_category_guidance(slug, approved_records)
+    guidance = build_category_guidance(
+        slug, approved_records, reviewer_instructions=reviewer_instructions
+    )
     learned_block = f"{_LEARNED_START}\n{guidance}\n{_LEARNED_END}"
 
     if target.is_file():

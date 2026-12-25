@@ -130,11 +130,16 @@ def _submit_review(import_id: str, decision: str, reviewer: str) -> None:
             )
         if decision == "approve":
             _load_existing_categories.clear()
+        has_learning_prompt = bool(str(review_reason or "").strip())
         st.session_state.upload_review_notice = {
             "type": "warning" if result.get("warning") else "success",
             "message": result.get("warning")
             or (
-                "Record approved and indexed."
+                (
+                    "Record approved, indexed, and learning prompt applied for future extractions."
+                    if has_learning_prompt
+                    else "Record approved and indexed."
+                )
                 if decision == "approve"
                 else "Record rejected and uploaded file removed."
             ),
@@ -230,10 +235,15 @@ def _submit_batch_review(
             "message": result["warning"],
         }
     else:
+        has_learning_prompt = bool(str(review_reason or "").strip())
         st.session_state.upload_review_notice = {
             "type": "success",
             "message": (
-                f"Approved and indexed {len(succeeded_ids)} record(s)."
+                (
+                    f"Approved and indexed {len(succeeded_ids)} record(s) and applied learning prompt for future extractions."
+                    if has_learning_prompt
+                    else f"Approved and indexed {len(succeeded_ids)} record(s)."
+                )
                 if decision == "approve"
                 else f"Rejected {len(succeeded_ids)} record(s) and removed uploaded file(s)."
             ),
@@ -883,7 +893,16 @@ def _render_review_queue(review_slot) -> None:
                 _render_extracted_record_details(selected, reviewer)
             st.caption(f"Reviewing as **{reviewer}**")
             st.text_area(
-                "Review note",
+                "Request for future extractions (optional)",
+                placeholder=(
+                    "e.g., Learn this standard, Apply this template, "
+                    "Learn and Apply this template..."
+                ),
+                help=(
+                    "Optional instruction saved when approving so future OCR "
+                    "extractions in this category learn and apply this standard "
+                    "or template."
+                ),
                 key="dataset_review_reason",
                 height=70,
             )
@@ -916,7 +935,16 @@ def _render_review_queue(review_slot) -> None:
             f"{len(ordered_imports)} pending integrations · Reviewing as **{reviewer}**"
         )
         st.text_area(
-            "Review note",
+            "Learning prompt for future extractions (optional)",
+            placeholder=(
+                "e.g., Learn this standard, Apply this template, "
+                "Learn and Apply this template..."
+            ),
+            help=(
+                "Optional instruction saved when approving so future OCR "
+                "extractions in this category learn and apply this standard "
+                "or template."
+            ),
             key="dataset_review_reason",
             height=70,
         )

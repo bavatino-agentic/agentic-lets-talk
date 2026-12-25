@@ -3133,6 +3133,7 @@ body[data-theme="dark"] .st-key-knowledge_upload_drawer button span {
     color: inherit !important;
 }
 
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stLinkButton"] a,
 body[data-theme="dark"] [data-testid="stLinkButton"] a,
 body[data-theme="dark"] [data-testid="stLinkButton"] a[data-testid^="stBaseLinkButton"] {
     background: transparent !important;
@@ -3142,6 +3143,13 @@ body[data-theme="dark"] [data-testid="stLinkButton"] a[data-testid^="stBaseLinkB
     box-shadow: none !important;
 }
 
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stLinkButton"] a *,
+body[data-theme="dark"] [data-testid="stLinkButton"] a * {
+    color: inherit !important;
+}
+
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stLinkButton"] a:hover,
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stLinkButton"] a:focus-visible,
 body[data-theme="dark"] [data-testid="stLinkButton"] a:hover,
 body[data-theme="dark"] [data-testid="stLinkButton"] a:focus-visible {
     background: transparent !important;
@@ -3149,6 +3157,36 @@ body[data-theme="dark"] [data-testid="stLinkButton"] a:focus-visible {
     border: 0 !important;
     color: var(--brand-purple) !important;
     box-shadow: none !important;
+}
+
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stLinkButton"] a:hover *,
+body[data-theme="dark"] .st-key-knowledge_upload_drawer [data-testid="stLinkButton"] a:focus-visible *,
+body[data-theme="dark"] [data-testid="stLinkButton"] a:hover *,
+body[data-theme="dark"] [data-testid="stLinkButton"] a:focus-visible * {
+    color: var(--brand-purple) !important;
+}
+
+body[data-theme="dark"] [data-testid="stMarkdownContainer"] table,
+body[data-theme="dark"] [data-testid="stMarkdownContainer"] thead,
+body[data-theme="dark"] [data-testid="stMarkdownContainer"] tbody,
+body[data-theme="dark"] [data-testid="stMarkdownContainer"] tr,
+body[data-theme="dark"] [data-testid="stMarkdownContainer"] th,
+body[data-theme="dark"] [data-testid="stMarkdownContainer"] td,
+body[data-theme="dark"] [data-testid="stTable"] table,
+body[data-theme="dark"] [data-testid="stTable"] thead,
+body[data-theme="dark"] [data-testid="stTable"] tbody,
+body[data-theme="dark"] [data-testid="stTable"] tr,
+body[data-theme="dark"] [data-testid="stTable"] th,
+body[data-theme="dark"] [data-testid="stTable"] td {
+    border: 0 !important;
+    border-color: transparent !important;
+    box-shadow: none !important;
+}
+
+body[data-theme="dark"] [data-testid="stMarkdownContainer"] table,
+body[data-theme="dark"] [data-testid="stTable"] table {
+    border-collapse: collapse;
+    background: transparent !important;
 }
 
 body[data-theme="dark"] .st-key-close_knowledge_upload_drawer button,

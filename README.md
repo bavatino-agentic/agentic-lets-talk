@@ -200,7 +200,10 @@ configured Gemini-compatible vision model:
 4. Supports inline editing of staged extractions with Undo/Redo/Cancel/Save
    (`PUT /datasets/imports/{import_id}`) and single or batch approve/reject
    (`POST /datasets/imports/{import_id}/review`,
-   `POST /datasets/imports/review-batch`).
+   `POST /datasets/imports/review-batch`), with an optional **Learning prompt**
+   on approval (for example, `"Learn this standard"`, `"Apply this template"`, or
+   `"Learn and Apply this template"`) that is persisted into
+   `data/prompts/cooking/<category>.txt` for future extractions.
 5. Writes approved content as section-aware text into
    `data/dataset/record/<category>/<original-name>.txt` and refreshes ChromaDB,
    BGE embeddings, BM25, and reranking. The original uploaded extension is

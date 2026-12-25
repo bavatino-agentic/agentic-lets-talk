@@ -197,20 +197,56 @@ class ManualUploadStore:
                 docs.append(doc)
         return docs
 
+    def list_approved_learning_instructions(self, category: str) -> list[dict]:
+        target_slug = (category or "").strip().casefold()
+        if not target_slug:
+            return []
+        with self._connect() as connection:
+            rows = connection.execute(
+                """
+                SELECT a.document_json, i.review_reason
+                FROM approved_dataset_records a
+                LEFT JOIN dataset_imports i ON i.id = a.import_id
+                ORDER BY a.approved_at ASC
+                """
+            ).fetchall()
+        instructions: list[dict] = []
+        for row in rows:
+            reason = str(row["review_reason"] or "").strip()
+            if not reason:
+                continue
+            try:
+                doc = json.loads(row["document_json"])
+            except (TypeError, ValueError):
+                continue
+            if str(doc.get("category") or "").strip().casefold() == target_slug:
+                instructions.append({"instruction": reason, "document": doc})
+        return instructions
+
     def sync_category_prompt(self, category: str) -> Path | None:
         docs = self.list_approved_documents(category)
         if not docs:
             return None
+        instructions = self.list_approved_learning_instructions(category)
         return upsert_category_extraction_prompt(
-            category, docs, prompts_dir=self.prompts_dir
+            category,
+            docs,
+            prompts_dir=self.prompts_dir,
+            reviewer_instructions=instructions,
         )
 
     def sync_missing_category_prompts(self) -> list[Path]:
         with self._connect() as connection:
             rows = connection.execute(
-                "SELECT document_json FROM approved_dataset_records ORDER BY approved_at ASC"
+                """
+                SELECT a.document_json, i.review_reason
+                FROM approved_dataset_records a
+                LEFT JOIN dataset_imports i ON i.id = a.import_id
+                ORDER BY a.approved_at ASC
+                """
             ).fetchall()
         grouped: dict[str, list[dict]] = {}
+        grouped_instructions: dict[str, list[dict]] = {}
         for row in rows:
             try:
                 doc = json.loads(row["document_json"])
@@ -220,6 +256,11 @@ class ManualUploadStore:
             if not slug:
                 continue
             grouped.setdefault(slug, []).append(doc)
+            reason = str(row["review_reason"] or "").strip()
+            if reason:
+                grouped_instructions.setdefault(slug, []).append(
+                    {"instruction": reason, "document": doc}
+                )
 
         created: list[Path] = []
         for slug, docs in grouped.items():
@@ -227,7 +268,10 @@ class ManualUploadStore:
             if path is None or path.is_file():
                 continue
             updated = upsert_category_extraction_prompt(
-                slug, docs, prompts_dir=self.prompts_dir
+                slug,
+                docs,
+                prompts_dir=self.prompts_dir,
+                reviewer_instructions=grouped_instructions.get(slug),
             )
             if updated is not None:
                 created.append(updated)
