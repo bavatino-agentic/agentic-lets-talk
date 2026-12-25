@@ -3274,6 +3274,29 @@ class LargePdfChunkingTests(unittest.TestCase):
             "Unable to reach the dataset import service.",
         )
 
+    def test_chat_query_worker_uses_higher_timeout_and_friendly_message(self):
+        import threading
+        import requests
+        from src.frontend.components import chat as chat_component
+
+        req_entry = {
+            "cancelled": threading.Event(),
+            "complete": threading.Event(),
+            "data": None,
+            "error": None,
+        }
+        store = {"req-1": req_entry}
+        with patch.object(chat_component, "request_store", return_value=store), patch(
+            "src.frontend.components.chat.requests.post",
+            side_effect=requests.exceptions.ReadTimeout("read timed out"),
+        ) as post_mock:
+            chat_component._request_worker("req-1", "Xem báo cáo", "png-finance-2025")
+
+        self.assertGreaterEqual(post_mock.call_args.kwargs["timeout"], 180)
+        self.assertTrue(req_entry["complete"].is_set())
+        self.assertIn("timed out", req_entry["error"].lower())
+        self.assertNotIn("HTTPConnectionPool", req_entry["error"])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -26,11 +26,11 @@ For qa_pairs, follow these exact formatting rules:
 Do NOT include file/worksheet metadata, page headers, Name/Date blanks, series/unit banners, item/book codes, page numbers, copyright/publisher lines, or footers in summary, sections, or qa_pairs. The supplied filename is immutable source metadata and must be preserved exactly for upload identity; do not derive or rename a dataset filename in the output. Do not invent missing information. Use the filename stem as record_key only when the document has no stable policy, form, document, or record identifier. Preserve the selected category exactly: {category}. Return only JSON.
 
 <!-- LEARNED_CATEGORY_GUIDANCE_START -->
-Category-specific conventions learned from 6 approved "png-group" record(s):
-- record_key: Follow the "PNG_Baocaotaichinh_ <number>" convention when the document specifies one (examples: "10/CBTT-PNG", "PNG_Baocaotaichinh_2", "1.0255/26/TC-AC", "PNG_Baocaotaichinh_5", "PNG_Baocaotaichinh_4").
+Category-specific conventions learned from 5 approved "png-group" record(s):
+- record_key: Follow the "PNG_Baocaotaichinh_ <number>" convention when the document specifies one (examples: "PNG_Baocaotaichinh_2", "1.0255/26/TC-AC", "PNG_Baocaotaichinh_5", "PNG_Baocaotaichinh_4", "PNG_Baocaotaichinh_6").
 - effective_date: Use YYYY-MM-DD when printed, otherwise null.
 - summary: Include a concise factual summary (approved records typically ~140-242 characters).
-- sections: typical count 1-1 section(s); representative headings: "CÔNG BỐ THÔNG TIN ĐỊNH KỲ BÁO CÁO TÀI CHÍNH", "BÁO CÁO CỦA TỔNG GIÁM ĐỐC", "BÁO CÁO KIỂM TOÁN ĐỘC LẬP", "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT Cho năm tài chính kết thúc ngày 31 tháng 12 năm 2025", "BẢNG CÂN ĐỐI KẾ TOÁN HỢP NHẤT Tại ngày 31 tháng 12 năm 2025", "BÁO CÁO LƯU CHUYỂN TIỀN TỆ HỢP NHẤT Cho năm tài chính kết thúc ngày 31 tháng 12 năm 2025".
+- sections: typical count 1-1 section(s); representative headings: "BÁO CÁO CỦA TỔNG GIÁM ĐỐC", "BÁO CÁO KIỂM TOÁN ĐỘC LẬP", "BÁO CÁO KẾT QUẢ HOẠT ĐỘNG KINH DOANH HỢP NHẤT Cho năm tài chính kết thúc ngày 31 tháng 12 năm 2025", "BẢNG CÂN ĐỐI KẾ TOÁN HỢP NHẤT Tại ngày 31 tháng 12 năm 2025", "BÁO CÁO LƯU CHUYỂN TIỀN TỆ HỢP NHẤT Cho năm tài chính kết thúc ngày 31 tháng 12 năm 2025".
 - tables: Format tabular data as valid GitHub-Flavored Markdown tables with leading/trailing `|`, a `| --- |` separator row, one row per line, and exact column count (use `| |` for empty cells; representative header: `| Họ và tên | Chức vụ | Ngày bổ nhiệm/tái bổ nhiệm |`; `| Họ và tên | Chức vụ | Ngày tái bổ nhiệm |`).
 - qa_pairs: Keep as [] unless the document explicitly contains printed questions.
 

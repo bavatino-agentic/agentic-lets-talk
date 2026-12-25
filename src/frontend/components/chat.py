@@ -19,6 +19,8 @@ from src.frontend.components.ui import (
     request_store,
 )
 
+QUERY_TIMEOUT_SECONDS = 180
+
 
 def render_response_header(latency_ms: int) -> None:
     st.markdown(
@@ -78,7 +80,7 @@ def _load_approved_source_index() -> dict[str, dict]:
         response = requests.get(
             f"{API_URL}/datasets/imports",
             params={"status": "approved"},
-            timeout=2,
+            timeout=5,
         )
         response.raise_for_status()
         imports = response.json().get("imports", [])
@@ -472,7 +474,7 @@ def _render_file_attachment(attachment: dict) -> None:
         st.image(file_url, caption=filename)
     elif media_type.startswith("text/"):
         try:
-            response = requests.get(file_url, timeout=10)
+            response = requests.get(file_url, timeout=30)
             response.raise_for_status()
             text_content = response.text
         except requests.RequestException:
@@ -553,7 +555,7 @@ def _request_worker(request_id: str, question: str, category: str | None) -> Non
         response = requests.post(
             f"{API_URL}/query",
             json={"question": question, "category": category},
-            timeout=30,
+            timeout=QUERY_TIMEOUT_SECONDS,
         )
         response.raise_for_status()
         if not request["cancelled"].is_set():
@@ -561,6 +563,12 @@ def _request_worker(request_id: str, question: str, category: str | None) -> Non
     except requests.exceptions.ConnectionError:
         request["error"] = (
             "Cannot reach the API. Make sure `python main.py` is running."
+        )
+    except requests.exceptions.Timeout:
+        issue_logger.error("Connection API request failed: Timeout")
+        request["error"] = (
+            "The request timed out while reading a large document. "
+            "Please try again or ask about a specific section."
         )
     except requests.exceptions.HTTPError as exc:
         issue_logger.error(
