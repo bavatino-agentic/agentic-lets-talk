@@ -43,6 +43,42 @@ _OPEN_FILE_BARE_PATTERN = re.compile(
     r"|^(?:(?:hãy|vui lòng|làm ơn|giúp tôi)\s+)?mở\s+(.+)$",
     re.IGNORECASE,
 )
+_TIMESTAMPED_HASH_PATTERN = re.compile(
+    r"^20\d{2}(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01])"
+    r"(?:[01]\d|2[0-3])[0-5]\d[0-5]\d[0-9a-fA-F]{12,}$"
+)
+
+
+def _upload_category_slug(category: str | None) -> str:
+    return _safe_slug(category or "") or "uncategorized"
+
+
+def _timestamp_prefix(value: datetime | str | None = None) -> str:
+    dt: datetime | None = None
+    if isinstance(value, datetime):
+        dt = value
+    elif isinstance(value, str) and value.strip():
+        try:
+            dt = datetime.fromisoformat(value.strip().replace("Z", "+00:00"))
+        except ValueError:
+            dt = None
+    if dt is None:
+        dt = datetime.now(timezone.utc)
+    elif dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    else:
+        dt = dt.astimezone(timezone.utc)
+    return dt.strftime("%Y%m%d%H%M%S")
+
+
+def _generate_import_id(created_at: datetime | None = None) -> str:
+    return f"{_timestamp_prefix(created_at)}{uuid.uuid4().hex[:12]}"
+
+
+def _upload_folder_name(import_id: str, created_at: str | None = None) -> str:
+    if _TIMESTAMPED_HASH_PATTERN.match(import_id):
+        return import_id
+    return f"{_timestamp_prefix(created_at)}{import_id[:12]}"
 
 
 def parse_open_file_command(question: str) -> tuple[str, bool] | None:
@@ -171,6 +207,7 @@ class ManualUploadStore:
             )
             self._backfill_file_links(connection)
             self._migrate_approved_filenames(connection)
+            self._migrate_upload_paths(connection)
         try:
             self.sync_missing_category_prompts()
         except Exception as exc:
@@ -379,11 +416,14 @@ class ManualUploadStore:
         document: ExtractedDatasetDocument,
         media_type: str | None = None,
     ) -> dict:
-        import_id = uuid.uuid4().hex
+        created_at_dt = datetime.now(timezone.utc)
+        created_at = created_at_dt.isoformat()
+        import_id = _generate_import_id(created_at_dt)
         safe_name = self._safe_filename(filename)
         resolved_media_type = _guess_media_type(safe_name, media_type)
         content_sha256 = hashlib.sha256(content).hexdigest()
-        target_dir = self.upload_dir / import_id
+        category_slug = _upload_category_slug(document.category)
+        target_dir = self.upload_dir / category_slug / import_id
         target_dir.mkdir(parents=True, exist_ok=False)
         original_path = target_dir / safe_name
         original_path.write_bytes(content)
@@ -434,7 +474,6 @@ class ManualUploadStore:
             ).fetchone()
             current = json.loads(row["document_json"]) if row else None
             changes = diff_records(current, extracted)
-            created_at = _utc_now()
             connection.execute(
                 """
                 INSERT INTO dataset_imports (
@@ -508,12 +547,15 @@ class ManualUploadStore:
             )
         if not row or row["status"] == "rejected":
             return None
+        extracted = json.loads(row["extracted_json"])
         resolved_path = self._resolve_upload_path(
-            row["id"], row["filename"], row["original_path"]
+            row["id"],
+            row["filename"],
+            row["original_path"],
+            category=extracted.get("category"),
         )
         if resolved_path is None:
             return None
-        extracted = json.loads(row["extracted_json"])
         return {
             "import_id": row["id"],
             "filename": row["filename"],
@@ -555,12 +597,15 @@ class ManualUploadStore:
             filename = row["source_filename"]
             if not import_id or not filename:
                 continue
+            document = json.loads(row["document_json"])
             resolved_path = self._resolve_upload_path(
-                import_id, filename, row["original_path"]
+                import_id,
+                filename,
+                row["original_path"],
+                category=document.get("category"),
             )
             if resolved_path is None:
                 continue
-            document = json.loads(row["document_json"])
             seen_imports.add(import_id)
             results.append(
                 {
@@ -579,12 +624,15 @@ class ManualUploadStore:
         for row in pending_rows:
             if row["id"] in seen_imports:
                 continue
+            extracted = json.loads(row["extracted_json"])
             resolved_path = self._resolve_upload_path(
-                row["id"], row["filename"], row["original_path"]
+                row["id"],
+                row["filename"],
+                row["original_path"],
+                category=extracted.get("category"),
             )
             if resolved_path is None:
                 continue
-            extracted = json.loads(row["extracted_json"])
             results.append(
                 {
                     "import_id": row["id"],
@@ -723,6 +771,36 @@ class ManualUploadStore:
             if row["status"] != "pending":
                 raise ValueError(f"Import is already {row['status']}")
 
+            try:
+                old_doc = json.loads(row["extracted_json"])
+            except (TypeError, ValueError):
+                old_doc = {}
+            old_category = old_doc.get("category")
+            original_path = row["original_path"]
+            if _upload_category_slug(old_category) != _upload_category_slug(
+                validated.category
+            ):
+                current_file = self._resolve_upload_path(
+                    import_id,
+                    row["filename"],
+                    row["original_path"],
+                    category=old_category,
+                )
+                if current_file is not None:
+                    safe_name = self._safe_filename(row["filename"])
+                    folder_name = _upload_folder_name(import_id, row["created_at"])
+                    destination = (
+                        self.upload_dir
+                        / _upload_category_slug(validated.category)
+                        / folder_name
+                        / safe_name
+                    )
+                    if destination.resolve() != current_file:
+                        destination.parent.mkdir(parents=True, exist_ok=True)
+                        os.replace(current_file, destination)
+                        self._prune_empty_upload_dirs(current_file.parent)
+                    original_path = str(destination)
+
             approved_row = connection.execute(
                 "SELECT document_json FROM approved_dataset_records WHERE record_key = ?",
                 (validated.record_key,),
@@ -732,7 +810,8 @@ class ManualUploadStore:
             connection.execute(
                 """
                 UPDATE dataset_imports
-                SET record_key = ?, extracted_json = ?, current_json = ?, changes_json = ?
+                SET record_key = ?, extracted_json = ?, current_json = ?, changes_json = ?,
+                    original_path = ?
                 WHERE id = ?
                 """,
                 (
@@ -740,6 +819,7 @@ class ManualUploadStore:
                     json.dumps(extracted, ensure_ascii=False),
                     json.dumps(current, ensure_ascii=False) if current else None,
                     json.dumps(changes, ensure_ascii=False),
+                    original_path,
                     import_id,
                 ),
             )
@@ -782,7 +862,7 @@ class ManualUploadStore:
                 ) or (decision == "reject" and row["status"] == "rejected")
                 if matching_decision:
                     if decision == "reject":
-                        if row["original_path"] or (self.upload_dir / row["id"]).exists():
+                        if row["original_path"] or self._matching_upload_dirs(row["id"]):
                             self._remove_upload_artifact(row["id"], row["original_path"])
                         if row["original_path"]:
                             connection.execute(
@@ -932,40 +1012,83 @@ class ManualUploadStore:
     def compact_storage(self) -> dict:
         """Remove unreferenced upload artifacts and VACUUM the uploads database."""
         with self._connect() as connection:
-            active_ids = {
-                row[0]
-                for row in connection.execute(
-                    """
-                    SELECT import_id FROM approved_dataset_records
-                    WHERE import_id IS NOT NULL
-                    UNION
-                    SELECT id FROM dataset_imports
-                    WHERE status = 'pending'
-                    """
-                ).fetchall()
-            }
+            approved_rows = connection.execute(
+                """
+                SELECT import_id, source_filename, original_path, document_json
+                FROM approved_dataset_records
+                WHERE import_id IS NOT NULL
+                """
+            ).fetchall()
+            pending_rows = connection.execute(
+                """
+                SELECT id, filename, original_path, extracted_json
+                FROM dataset_imports
+                WHERE status = 'pending'
+                """
+            ).fetchall()
+
+        active_files: set[Path] = set()
+        for row in approved_rows:
+            filename = row["source_filename"] or ""
+            try:
+                doc = json.loads(row["document_json"])
+            except (TypeError, ValueError):
+                doc = {}
+            resolved = self._resolve_upload_path(
+                row["import_id"],
+                filename,
+                row["original_path"],
+                category=doc.get("category"),
+            )
+            if resolved is not None:
+                active_files.add(resolved)
+        for row in pending_rows:
+            try:
+                doc = json.loads(row["extracted_json"])
+            except (TypeError, ValueError):
+                doc = {}
+            resolved = self._resolve_upload_path(
+                row["id"],
+                row["filename"],
+                row["original_path"],
+                category=doc.get("category"),
+            )
+            if resolved is not None:
+                active_files.add(resolved)
 
         removed_files = 0
         reclaimed_bytes = 0
         root = self.upload_dir.resolve()
         db_resolved = self.database_path.resolve()
         if root.is_dir():
-            for entry in list(root.iterdir()):
-                resolved = entry.resolve()
+            for entry in list(root.rglob("*")):
+                if not entry.is_file():
+                    continue
+                try:
+                    resolved = entry.resolve()
+                except OSError:
+                    continue
                 if root not in resolved.parents or resolved == db_resolved:
                     continue
-                if entry.is_dir():
-                    if entry.name in active_ids:
-                        continue
-                    for child in entry.rglob("*"):
-                        if child.is_file():
-                            removed_files += 1
-                            reclaimed_bytes += child.stat().st_size
-                    shutil.rmtree(entry, ignore_errors=True)
-                elif entry.is_file():
-                    removed_files += 1
-                    reclaimed_bytes += entry.stat().st_size
-                    entry.unlink()
+                if resolved in active_files:
+                    continue
+                removed_files += 1
+                reclaimed_bytes += entry.stat().st_size
+                entry.unlink()
+            dirs = sorted(
+                (entry for entry in root.rglob("*") if entry.is_dir()),
+                key=lambda path: len(path.parts),
+                reverse=True,
+            )
+            for directory in dirs:
+                try:
+                    resolved_dir = directory.resolve()
+                except OSError:
+                    continue
+                if root not in resolved_dir.parents:
+                    continue
+                if not any(directory.iterdir()):
+                    directory.rmdir()
 
         db_before = (
             self.database_path.stat().st_size if self.database_path.exists() else 0
@@ -986,6 +1109,45 @@ class ManualUploadStore:
             "db_bytes_before": db_before,
             "db_bytes_after": db_after,
         }
+
+    def _prune_empty_upload_dirs(self, start_dir: Path) -> None:
+        root = self.upload_dir.resolve()
+        try:
+            current = start_dir.resolve()
+        except OSError:
+            return
+        while root in current.parents:
+            if not current.is_dir():
+                current = current.parent
+                continue
+            try:
+                if any(current.iterdir()):
+                    break
+                current.rmdir()
+            except OSError:
+                break
+            current = current.parent
+
+    def _matching_upload_dirs(self, import_id: str) -> list[Path]:
+        if not import_id:
+            return []
+        root = self.upload_dir.resolve()
+        candidates: list[Path] = [self.upload_dir / import_id]
+        candidates.extend(self.upload_dir.glob(f"*/{import_id}"))
+        if not _TIMESTAMPED_HASH_PATTERN.match(import_id) and len(import_id) >= 12:
+            candidates.extend(self.upload_dir.glob(f"*/*{import_id[:12]}"))
+            candidates.extend(self.upload_dir.glob(f"*/*{import_id}"))
+        seen: set[Path] = set()
+        results: list[Path] = []
+        for candidate in candidates:
+            try:
+                resolved = candidate.resolve()
+            except OSError:
+                continue
+            if root in resolved.parents and resolved.is_dir() and resolved not in seen:
+                seen.add(resolved)
+                results.append(resolved)
+        return results
 
     def _remove_upload_artifact(
         self, import_id: str, stored_path: str | None = None
@@ -1010,16 +1172,14 @@ class ManualUploadStore:
                     resolved_file.unlink()
                 except OSError:
                     pass
-        try:
-            import_dir = (self.upload_dir / import_id).resolve()
-        except OSError:
-            return removed_files, reclaimed_bytes
-        if root in import_dir.parents and import_dir.is_dir():
+                self._prune_empty_upload_dirs(resolved_file.parent)
+        for import_dir in self._matching_upload_dirs(import_id):
             for child in import_dir.rglob("*"):
                 if child.is_file():
                     reclaimed_bytes += child.stat().st_size
                     removed_files += 1
             shutil.rmtree(import_dir, ignore_errors=True)
+            self._prune_empty_upload_dirs(import_dir.parent)
         return removed_files, reclaimed_bytes
 
     def list_audit_events(self, limit: int = 100) -> list[dict]:
@@ -1128,6 +1288,56 @@ class ManualUploadStore:
                 (str(expected_path), approved["record_key"]),
             )
 
+    def _migrate_upload_paths(self, connection: sqlite3.Connection) -> None:
+        rows = connection.execute(
+            """
+            SELECT id, filename, original_path, extracted_json, created_at
+            FROM dataset_imports
+            WHERE status IN ('pending', 'approved')
+            """
+        ).fetchall()
+        for row in rows:
+            try:
+                extracted = json.loads(row["extracted_json"])
+            except (TypeError, ValueError):
+                continue
+            category = extracted.get("category")
+            current_file = self._resolve_upload_path(
+                row["id"],
+                row["filename"],
+                row["original_path"],
+                category=category,
+            )
+            if current_file is None:
+                continue
+            category_slug = _upload_category_slug(category)
+            folder_name = _upload_folder_name(row["id"], row["created_at"])
+            safe_name = self._safe_filename(row["filename"])
+            expected_path = self.upload_dir / category_slug / folder_name / safe_name
+            if expected_path.exists() and expected_path.resolve() != current_file:
+                folder_name = f"{_timestamp_prefix(row['created_at'])}{row['id']}"
+                expected_path = (
+                    self.upload_dir / category_slug / folder_name / safe_name
+                )
+            if current_file != expected_path.resolve():
+                expected_path.parent.mkdir(parents=True, exist_ok=True)
+                os.replace(current_file, expected_path)
+                self._prune_empty_upload_dirs(current_file.parent)
+            expected_str = str(expected_path)
+            if row["original_path"] != expected_str:
+                connection.execute(
+                    "UPDATE dataset_imports SET original_path = ? WHERE id = ?",
+                    (expected_str, row["id"]),
+                )
+            connection.execute(
+                """
+                UPDATE approved_dataset_records
+                SET original_path = ?
+                WHERE import_id = ? AND (original_path IS NULL OR original_path != ?)
+                """,
+                (expected_str, row["id"], expected_str),
+            )
+
     @staticmethod
     def _write_dataset_document(document: dict, output_path: Path) -> Path:
         content = render_dataset_document(document)
@@ -1192,13 +1402,30 @@ class ManualUploadStore:
         }
 
     def _resolve_upload_path(
-        self, import_id: str, filename: str, stored_path: str | None
+        self,
+        import_id: str,
+        filename: str,
+        stored_path: str | None,
+        category: str | None = None,
     ) -> Path | None:
         root = self.upload_dir.resolve()
         candidates: list[Path] = []
         if stored_path:
             candidates.append(Path(stored_path))
+        if category:
+            candidates.append(
+                self.upload_dir
+                / _upload_category_slug(category)
+                / import_id
+                / filename
+            )
         candidates.append(self.upload_dir / import_id / filename)
+        candidates.extend(self.upload_dir.glob(f"*/{import_id}/{filename}"))
+        if not _TIMESTAMPED_HASH_PATTERN.match(import_id) and len(import_id) >= 12:
+            candidates.extend(
+                self.upload_dir.glob(f"*/*{import_id[:12]}/{filename}")
+            )
+            candidates.extend(self.upload_dir.glob(f"*/*{import_id}/{filename}"))
         for candidate in candidates:
             try:
                 resolved = candidate.resolve()
