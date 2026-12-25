@@ -2,6 +2,9 @@
 
 import copy
 import getpass
+import math
+import threading
+import time
 from html import escape
 
 import requests
@@ -238,7 +241,10 @@ def _submit_batch_review(
 
 
 def _build_extracting_status_html(
-    filename: str, index: int, total: int
+    filename: str,
+    index: int,
+    total: int,
+    percent: int | None = None,
 ) -> str:
     safe_name = escape(filename)
     label = (
@@ -246,12 +252,18 @@ def _build_extracting_status_html(
         if total > 1
         else f"Extracting {safe_name}"
     )
+    if percent is None:
+        raw_percent = int(round(((index - 1) / total) * 100)) if total > 0 else 0
+    else:
+        raw_percent = int(percent)
+    clamped = max(0, min(100, raw_percent))
     return (
         '<div class="upload-extract-status" role="status" aria-live="polite">'
         f'<span class="upload-extract-label">{label}</span>'
         '<span class="upload-extract-dots" aria-hidden="true">'
         "<span></span><span></span><span></span>"
         "</span>"
+        f'<span class="upload-extract-percent">{clamped}%</span>'
         "</div>"
     )
 
@@ -263,47 +275,75 @@ def _extract_uploaded_files(
     total = len(uploaded_files)
     succeeded = False
     with status_slot.container():
-        progress_bar = st.progress(0.0) if total > 0 else None
         status_text = st.empty()
         for index, uploaded_file in enumerate(uploaded_files, start=1):
+            start_pct = ((index - 1) / total) * 100 if total > 0 else 0.0
+            end_pct = (index / total) * 100 if total > 0 else 100.0
+            last_pct = int(round(start_pct))
             status_text.markdown(
                 _build_extracting_status_html(
-                    uploaded_file.name, index, total
+                    uploaded_file.name, index, total, last_pct
                 ),
                 unsafe_allow_html=True,
             )
-            try:
-                response = requests.post(
-                    f"{API_URL}/datasets/imports",
-                    files={
-                        "file": (
-                            uploaded_file.name,
-                            uploaded_file.getvalue(),
-                            uploaded_file.type or "application/octet-stream",
-                        )
-                    },
-                    data={"category": upload_category},
-                    timeout=180,
+            file_bytes = uploaded_file.getvalue()
+            file_type = uploaded_file.type or "application/octet-stream"
+            file_name = uploaded_file.name
+            outcome: dict = {}
+
+            def _post_upload() -> None:
+                try:
+                    outcome["response"] = requests.post(
+                        f"{API_URL}/datasets/imports",
+                        files={"file": (file_name, file_bytes, file_type)},
+                        data={"category": upload_category},
+                        timeout=180,
+                    )
+                except requests.RequestException as exc:
+                    outcome["error"] = exc
+
+            worker = threading.Thread(target=_post_upload, daemon=True)
+            started_at = time.monotonic()
+            worker.start()
+            while worker.is_alive():
+                worker.join(timeout=0.2)
+                if not worker.is_alive():
+                    break
+                in_flight = min(
+                    0.95, 1.0 - math.exp(-(time.monotonic() - started_at) / 12.0)
                 )
-            except requests.RequestException as exc:
+                pct = min(
+                    99,
+                    int(round(start_pct + (end_pct - start_pct) * in_flight)),
+                )
+                if pct > last_pct:
+                    last_pct = pct
+                    status_text.markdown(
+                        _build_extracting_status_html(
+                            file_name, index, total, pct
+                        ),
+                        unsafe_allow_html=True,
+                    )
+
+            if "error" in outcome:
+                exc = outcome["error"]
                 issue_logger.error(
                     "Dataset upload request failed: %s", type(exc).__name__
                 )
                 results.append(
                     {
-                        "filename": uploaded_file.name,
+                        "filename": file_name,
                         "error": "Unable to reach the dataset import service.",
                     }
                 )
             else:
+                response = outcome["response"]
                 if response.ok:
                     staged = response.json()
                     succeeded = True
                     staged_entry = {
-                        "filename": uploaded_file.name,
-                        "record_key": staged.get(
-                            "record_key", uploaded_file.name
-                        ),
+                        "filename": file_name,
+                        "record_key": staged.get("record_key", file_name),
                         "changes": staged.get("changes", []),
                     }
                     if staged.get("id"):
@@ -316,12 +356,17 @@ def _extract_uploaded_files(
                         detail = None
                     results.append(
                         {
-                            "filename": uploaded_file.name,
+                            "filename": file_name,
                             "error": detail or "Dataset extraction failed.",
                         }
                     )
-            if progress_bar is not None:
-                progress_bar.progress(index / total)
+            final_pct = int(round(end_pct))
+            status_text.markdown(
+                _build_extracting_status_html(
+                    file_name, index, total, final_pct
+                ),
+                unsafe_allow_html=True,
+            )
         status_text.empty()
 
     st.session_state.chat_upload_results = results
@@ -701,7 +746,7 @@ def _render_extracted_record_details(selected: dict, reviewer: str = "") -> None
     if selected.get("filename"):
         file_url = f"{API_URL}/datasets/imports/{import_id}/file"
         st.link_button(
-            f"Open original file ({selected['filename']})", file_url
+            f"Original file ({selected['filename']})", file_url
         )
 
     if is_editing:

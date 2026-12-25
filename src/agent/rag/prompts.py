@@ -15,7 +15,7 @@ _LEARNED_BLOCK_PATTERN = re.compile(
     rf"\s*{re.escape(_LEARNED_START)}.*?{re.escape(_LEARNED_END)}\s*",
     flags=re.DOTALL,
 )
-_RECORD_PREFIX_PATTERN = re.compile(r"^([A-Za-z][A-Za-z _-]*?)\s*(\d+)$")
+_RECORD_PREFIX_PATTERN = re.compile(r"^([^\W\d_](?:[^\W\d_]|[\s_-])*?)\s*(\d+)$")
 _NUMBERED_HEADING_PATTERN = re.compile(r"^\d+(?:\.\d+)*[.)]?\s+")
 _ISO_DATE_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}$")
 _ISO_MONTH_PATTERN = re.compile(r"^\d{4}-\d{2}$")
@@ -67,10 +67,15 @@ def category_extraction_prompt_path(
 def _base_extraction_prompt_path(
     version: str = PROMPT_VERSION, prompts_dir: Path = PROMPTS_DIR
 ) -> Path:
-    local_candidate = Path(prompts_dir) / version / "extraction.txt"
-    if local_candidate.is_file():
-        return local_candidate
-    return PROMPTS_DIR / version / "extraction.txt"
+    for candidate in (
+        Path(prompts_dir) / "extraction.txt",
+        PROMPTS_DIR / "extraction.txt",
+        Path(prompts_dir) / version / "extraction.txt",
+        PROMPTS_DIR / version / "extraction.txt",
+    ):
+        if candidate.is_file():
+            return candidate
+    return Path(prompts_dir) / "extraction.txt"
 
 
 def load_extraction_prompt(
