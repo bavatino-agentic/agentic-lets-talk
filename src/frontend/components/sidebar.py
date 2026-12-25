@@ -11,10 +11,13 @@ from src.frontend.components.ui import FRONTEND_DIR, load_png_data_uri
 
 def render_sidebar() -> None:
     with st.sidebar:
-        logo_path = FRONTEND_DIR / "assets" / "bavatino-logo-white.png"
+        logo_light = FRONTEND_DIR / "assets" / "bavatino-logo.png"
+        logo_dark = FRONTEND_DIR / "assets" / "bavatino-logo-white.png"
         st.markdown(
-            f'<div class="brand-logo-wrap"><img src="'
-            f'{load_png_data_uri(str(logo_path))}" alt="Bavatino"></div>',
+            '<div class="brand-logo-wrap">'
+            f'<img class="brand-logo-light" src="{load_png_data_uri(str(logo_light))}" alt="Bavatino">'
+            f'<img class="brand-logo-dark" src="{load_png_data_uri(str(logo_dark))}" alt="Bavatino">'
+            "</div>",
             unsafe_allow_html=True,
         )
         search = st.text_input(
@@ -28,16 +31,24 @@ def render_sidebar() -> None:
             f"<span>My conversations ({len(chats)})</span></div>",
             unsafe_allow_html=True,
         )
-        matching_chats = [
-            chat
-            for chat in chats
-            if search.casefold() in chat["title"].casefold()
-        ]
+        matching_chats = sorted(
+            (
+                chat
+                for chat in chats
+                if search.casefold() in chat["title"].casefold()
+            ),
+            key=lambda chat: datetime.fromisoformat(chat["updated_at"]).timestamp(),
+            reverse=True,
+        )
         if not matching_chats:
-            st.caption(
-                "No matching conversations."
+            empty_text = (
+                "No matching conversations"
                 if search
-                else "No conversations yet."
+                else "No conversations yet"
+            )
+            st.markdown(
+                f'<div class="chat-list-empty">{empty_text}</div>',
+                unsafe_allow_html=True,
             )
         with st.container(key="chat_history_container"):
             for chat in matching_chats:
@@ -62,13 +73,13 @@ def render_sidebar() -> None:
                     st.session_state.pending_question = None
                     st.session_state.pending_category = None
                     st.session_state.chat_error = None
+                    st.session_state.knowledge_upload_open = False
                     st.rerun()
         with st.container(key="sidebar_footer"):
             if st.button(
                 "New conversation",
                 use_container_width=True,
                 key="new_chat",
-                icon=":material/comment:",
             ):
                 if st.session_state.active_request:
                     stop_request()
@@ -77,6 +88,7 @@ def render_sidebar() -> None:
                 st.session_state.pending_question = None
                 st.session_state.pending_category = None
                 st.session_state.chat_error = None
+                st.session_state.knowledge_upload_open = False
                 st.rerun()
             st.markdown(
                 '<div class="sidebar-copyright">'
@@ -87,8 +99,6 @@ def render_sidebar() -> None:
 
     with st.container(key="theme_toggle_toolbar"):
         st.button(
-            "",
-            icon=":material/dark_mode:",
+            "◐",
             key="toggle_theme",
-            help="Switch theme",
         )
