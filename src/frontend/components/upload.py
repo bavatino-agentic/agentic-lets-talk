@@ -282,16 +282,10 @@ def _extract_uploaded_files(
     uploaded_files: list,
     upload_category: str,
     status_slot,
-    allow_duplicate: bool | None = None,
 ) -> list[dict]:
     results: list[dict] = []
     total = len(uploaded_files)
     succeeded = False
-    effective_allow_duplicate = (
-        bool(st.session_state.get("upload_allow_duplicate", True))
-        if allow_duplicate is None
-        else bool(allow_duplicate)
-    )
     with status_slot.container():
         status_text = st.empty()
         for index, uploaded_file in enumerate(uploaded_files, start=1):
@@ -314,12 +308,7 @@ def _extract_uploaded_files(
                     outcome["response"] = requests.post(
                         f"{API_URL}/datasets/imports",
                         files={"file": (file_name, file_bytes, file_type)},
-                        data={
-                            "category": upload_category,
-                            "allow_duplicate": (
-                                "true" if effective_allow_duplicate else "false"
-                            ),
-                        },
+                        data={"category": upload_category},
                         timeout=180,
                     )
                 except requests.RequestException as exc:
@@ -457,15 +446,6 @@ def _render_staging_form():
                 key=f"dataset_upload_file_{file_nonce}",
             )
             or []
-        )
-        st.checkbox(
-            "Replace existing if duplicate file is uploaded",
-            key="upload_allow_duplicate",
-            value=True,
-            help=(
-                "Allow re-extracting a file that was already uploaded so you "
-                "can review and replace the previous record on approval."
-            ),
         )
         extract_label = (
             f"Extract ({len(uploaded_files)})"

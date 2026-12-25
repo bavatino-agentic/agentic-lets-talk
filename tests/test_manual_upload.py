@@ -2961,11 +2961,7 @@ class DuplicateUploadHandlingTests(unittest.TestCase):
         self.assertIn("Changes (old → new)", all_md)
         self.assertIn("Old Policy", all_md)
         self.assertIn("Policy One", all_md)
-        self.assertEqual(
-            app.checkbox(key="upload_allow_duplicate").label,
-            "Replace existing if duplicate file is uploaded",
-        )
-        self.assertTrue(app.checkbox(key="upload_allow_duplicate").value)
+        self.assertEqual(len(app.checkbox), 0)
 
 
 class TableExtractionAndLearningTests(unittest.TestCase):

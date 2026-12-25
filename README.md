@@ -197,9 +197,9 @@ configured Gemini-compatible vision model:
    original language, diacritics/tone marks, and Vietnamese filenames are
    preserved end-to-end (including NFC normalization and UTF-8 / UTF-16 / CP1258
    text decoding).
-2. Checks for exact duplicate files (by SHA-256 within the same category)
-   before calling OCR: **Replace existing** (`allow_duplicate=true`) is enabled
-   by default; disabling it (`allow_duplicate=false`) returns HTTP `409`.
+2. Automatically stages duplicate uploads for review-and-replace in the UI
+   (API callers can optionally pass `allow_duplicate=false` to reject exact
+   SHA-256 duplicates within the same category with HTTP `409` before OCR).
 3. Matches the stable `record_key` against pending and approved records:
    re-extracting a pending record replaces the old pending draft automatically,
    while matching an approved record computes field-level differences (`old → new`)
