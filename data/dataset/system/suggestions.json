@@ -1,17 +1,22 @@
 [
   {
     "label": "Product",
-    "question": "What is Let's Talk, and how can you help me?",
+    "question": "What is Let's Talk, and how can Bavatini help me?",
     "category": "product"
   },
   {
     "label": "Features",
-    "question": "What task management features does Let's Talk include?",
+    "question": "What task management and collaboration features does Let's Talk include?",
+    "category": "features"
+  },
+  {
+    "label": "Voice Playback",
+    "question": "How does Text-to-Speech voice playback work, and which languages are supported?",
     "category": "features"
   },
   {
     "label": "Troubleshooting",
-    "question": "How can I troubleshoot a login issue?",
+    "question": "How can I fix sync issues or recover a deleted task?",
     "category": "troubleshooting"
   }
 ]
