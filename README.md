@@ -13,11 +13,11 @@ Bavatino is designed to bridge your professional work and everyday personal life
 lets-talk/
 ├── data/
 │   ├── dataset/
-│   │   ├── system/                     <- Built-in knowledge and runtime configs
-│   │   │   ├── pricing/
+│   │   ├── faq/                        <- Built-in FAQ knowledge documents
 │   │   │   ├── features/               <- Includes text_to_speech.txt
 │   │   │   ├── product/
-│   │   │   ├── troubleshooting/
+│   │   │   └── troubleshooting/
+│   │   ├── system/                     <- Runtime configuration JSON files
 │   │   │   ├── edge_cases.json         <- Conversational edge cases & language ability
 │   │   │   ├── policies.json           <- Deterministic AI policy rules
 │   │   │   └── suggestions.json        <- Welcome-screen suggestions
@@ -220,7 +220,7 @@ configured Gemini-compatible vision model:
    cleaned up automatically; run `.\.venv\Scripts\python.exe -m src.agent.ingestion.store`
    to compact local upload/chat storage.
 
-Built-in knowledge belongs under `data/dataset/system/<category>/`. Approved
+Built-in knowledge belongs under `data/dataset/faq/<category>/`. Approved
 manual uploads belong under `data/dataset/record/<category>/`. Existing approved
 records using legacy locations are reconciled to this structure when the
 application starts.
@@ -305,7 +305,7 @@ Judge reason and confidence remain in the queue for audit. Rejected proposals re
 
 - Low-confidence, non-noise questions are automatically deduplicated into `data/review_queue.jsonl`.
 - A maintainer can record trusted human review decisions with `save_feedback()` in `src/agent/feedback/review.py`.
-- Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/system/product/reviewed_answers.txt`.
+- Reviewed edits are stored in `data/feedback.jsonl` and exported into `data/dataset/faq/product/reviewed_answers.txt`.
 - The next query detects the change and refreshes the vector index, so approved corrections become retrievable without restarting the application.
 
 ### Execution Instructions
@@ -435,7 +435,7 @@ The application accepts any OpenAI-compatible API through these variables:
 
 | What to change | Where |
 | -------------- | ------- |
-| System documents | Add `.txt` files under `data/dataset/system/<category>/` |
+| System documents | Add `.txt` files under `data/dataset/faq/<category>/` |
 | Uploaded documents | Use the **Upload Document** drawer; approved files are stored under `data/dataset/record/<category>/` |
 | Welcome suggestions | Edit `data/dataset/system/suggestions.json` |
 | Edge cases & policies | Edit `data/dataset/system/edge_cases.json` and `data/dataset/system/policies.json` |

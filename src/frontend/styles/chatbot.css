@@ -205,7 +205,6 @@ html:not([data-bavatino-ready="true"]) [data-testid="stExpandSidebarButton"] {
     opacity: 0 !important;
     visibility: hidden !important;
     pointer-events: none !important;
-    animation: bavatino-reveal-fallback 1ms linear 1.4s forwards;
 }
 
 html[data-bavatino-ready="true"] [data-testid="stHeader"],
@@ -218,6 +217,11 @@ html[data-bavatino-ready="true"] [data-testid="stSidebar"],
 html[data-bavatino-ready="true"] [data-testid="stSidebarCollapsedControl"],
 html[data-bavatino-ready="true"] [data-testid="stExpandSidebarButton"] {
     transition: opacity 220ms ease, visibility 220ms ease;
+}
+
+html[data-bavatino-ready="true"] .st-key-theme_toggle_toolbar,
+html[data-bavatino-ready="true"] .st-key-open_upload_popup {
+    pointer-events: auto;
 }
 
 @keyframes bavatino-logo-pulse {
@@ -254,7 +258,14 @@ html[data-bavatino-ready="true"] [data-testid="stExpandSidebarButton"] {
     overflow: hidden;
 }
 
+[data-testid="stSkeleton"] {
+    display: none !important;
+    visibility: hidden !important;
+    opacity: 0 !important;
+}
+
 #MainMenu,
+[data-testid="stMainMenu"],
 footer,
 [data-testid="stAppDeployButton"],
 .stAppDeployButton,
@@ -270,7 +281,7 @@ header,
     background: var(--canvas) !important;
     opacity: 1 !important;
     z-index: 500 !important;
-    pointer-events: none;
+    pointer-events: none !important;
 }
 
 [data-testid="stToolbar"] {
@@ -281,7 +292,13 @@ header,
     gap: 12px;
     padding: 0 20px;
     background: transparent !important;
-    pointer-events: none;
+    pointer-events: none !important;
+}
+
+[data-testid="stToolbar"] > div {
+    flex: 1 1 auto;
+    min-width: 0;
+    width: auto;
 }
 
 [data-testid="stStatusWidget"] {
@@ -365,7 +382,7 @@ header,
 
 [data-testid="stSidebarCollapsedControl"],
 [data-testid="stExpandSidebarButton"] {
-    pointer-events: auto;
+    pointer-events: auto !important;
 }
 
 body:has([data-testid="stSidebar"][aria-expanded="false"]) [data-testid="stStatusWidget"] {
@@ -2780,7 +2797,9 @@ body:has(.processing-state) [data-testid="stChatInputSubmitButton"] {
 }
 
 
-[data-testid="stElementContainer"]:has(> iframe[height="0"]) {
+[data-testid="stElementContainer"]:has(> iframe[height="0"]),
+[data-testid="stElementContainer"]:has(.bavatino-bridge-state) {
+    display: none !important;
     height: 0 !important;
     min-height: 0 !important;
     margin: 0 !important;

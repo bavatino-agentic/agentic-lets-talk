@@ -286,7 +286,7 @@ def categories(scope: str | None = None):
     ordered = sorted(upload_categories) + sorted(indexed_categories - upload_categories)
     return {
         "categories": ordered
-        or ["product", "pricing", "features", "troubleshooting"]
+        or ["product", "features", "troubleshooting"]
     }
 
 

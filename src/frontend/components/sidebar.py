@@ -89,6 +89,7 @@ def render_sidebar() -> None:
                 st.session_state.pending_category = None
                 st.session_state.chat_error = None
                 st.session_state.knowledge_upload_open = False
+                st.query_params.pop("chat_id", None)
                 st.rerun()
             st.markdown(
                 '<div class="sidebar-copyright">'

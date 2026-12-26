@@ -68,7 +68,7 @@ API_URL        = f"http://localhost:{API_PORT}"
 FRONTEND_URL   = f"http://localhost:{STREAMLIT_PORT}"
 
 print("\n" +"=" * 55)
-print("  Let's Talk - Agentic Communication Platform")
+print("  Let's Cook - Intelligent Proffessional Assistant.")
 print("=" * 55 + "\n")
 
 project_dir = Path(__file__).resolve().parent

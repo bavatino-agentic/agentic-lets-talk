@@ -9,6 +9,7 @@ load_dotenv(BASE_DIR / ".env")
 
 DATA_DIR = BASE_DIR / "data"
 DATASET_DIR = DATA_DIR / "dataset"
+FAQ_DATASET_DIR = DATASET_DIR / "faq"
 SYSTEM_DATASET_DIR = DATASET_DIR / "system"
 EDGE_CASES_FILE = SYSTEM_DATASET_DIR / "edge_cases.json"
 POLICIES_FILE = SYSTEM_DATASET_DIR / "policies.json"
@@ -22,7 +23,7 @@ PROMPTS_DIR = DATA_DIR / "prompts"
 INDEX_DIR = DATA_DIR / "index_store"
 REVIEW_FILE = DATA_DIR / "review_queue.jsonl"
 FEEDBACK_FILE = DATA_DIR / "feedback.jsonl"
-LEARNED_DOCUMENT = SYSTEM_DATASET_DIR / "product" / "reviewed_answers.txt"
+LEARNED_DOCUMENT = FAQ_DATASET_DIR / "product" / "reviewed_answers.txt"
 CHROMA_PATH = str(INDEX_DIR / "chroma_db")
 CHUNKS_PATH = INDEX_DIR / "chunks.pkl"
 CHECKSUM_PATH = INDEX_DIR / "dataset_checksum.txt"

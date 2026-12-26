@@ -1,0 +1,14 @@
+[client]
+toolbarMode = "viewer"
+
+[theme.light]
+backgroundColor = "#F4F2F8"
+secondaryBackgroundColor = "#FFFFFF"
+textColor = "#22143D"
+primaryColor = "#7C3AED"
+
+[theme.dark]
+backgroundColor = "#120E1B"
+secondaryBackgroundColor = "#1B1427"
+textColor = "#F5F0FF"
+primaryColor = "#A78BFA"

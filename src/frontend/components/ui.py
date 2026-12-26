@@ -1,10 +1,14 @@
 """Shared frontend rendering, assets, and browser integration."""
 
 import base64
+from functools import lru_cache
+from html import escape
 import json
+import os
 from pathlib import Path
 
 import streamlit as st
+from streamlit import file_util
 import streamlit.components.v1 as components
 
 from src.agent.issue_logging import get_issue_logger
@@ -20,16 +24,26 @@ def request_store():
     return {}
 
 
-@st.cache_data
-def _load_png_data_uri_cached(path: str, mtime_ns: int) -> str:
+def is_asgi_boot() -> bool:
+    """Return True when served through the Starlette ASGI boot wrapper."""
+    return os.environ.get("BAVATINO_ASGI_BOOT") == "1"
+
+
+@lru_cache(maxsize=32)
+def _read_png_data_uri_raw(path: str, mtime_ns: int) -> str:
     del mtime_ns
     image = Path(path).read_bytes()
     return f"data:image/png;base64,{base64.b64encode(image).decode('ascii')}"
 
 
+@st.cache_data
+def _load_png_data_uri_cached(path: str, mtime_ns: int) -> str:
+    return _read_png_data_uri_raw(path, mtime_ns)
+
+
 def load_png_data_uri(path: str) -> str:
     file_path = Path(path)
-    return _load_png_data_uri_cached(str(file_path), file_path.stat().st_mtime_ns)
+    return _read_png_data_uri_raw(str(file_path), file_path.stat().st_mtime_ns)
 
 
 @st.cache_data
@@ -89,8 +103,8 @@ def _initial_sidebar_state() -> str:
     return "expanded"
 
 
-@st.cache_data
-def _splash_scene_data_uri(dark: bool) -> str:
+@lru_cache(maxsize=4)
+def _build_splash_scene_data_uri(dark: bool) -> str:
     """Build a theme-aware SVG workspace scene with animated circuit line colors."""
     card_bg = "#211A2E" if dark else "#FFFFFF"
     card_border = "#3A304A" if dark else "#E2DDF0"
@@ -333,14 +347,18 @@ def _splash_scene_data_uri(dark: bool) -> str:
     return f"data:image/svg+xml;base64,{base64.b64encode(svg.encode('utf-8')).decode('ascii')}"
 
 
-def _load_stylesheet(initial_theme: str) -> str:
-    """Load chatbot.css with local splash logo, animated scene, and dark rules."""
-    logo_wordmark = load_png_data_uri(
-        str(FRONTEND_DIR / "assets" / "bavatino-wordmark.png")
+def _splash_scene_data_uri(dark: bool) -> str:
+    return _build_splash_scene_data_uri(dark)
+
+
+def _splash_vars_css() -> str:
+    logo_path = FRONTEND_DIR / "assets" / "bavatino-wordmark.png"
+    logo_wordmark = _read_png_data_uri_raw(
+        str(logo_path), logo_path.stat().st_mtime_ns
     )
-    scene_light = _splash_scene_data_uri(dark=False)
-    scene_dark = _splash_scene_data_uri(dark=True)
-    splash_vars = (
+    scene_light = _build_splash_scene_data_uri(dark=False)
+    scene_dark = _build_splash_scene_data_uri(dark=True)
+    return (
         ":root {\n"
         f'    --splash-logo: url("{logo_wordmark}");\n'
         f'    --splash-scene: url("{scene_light}");\n'
@@ -352,7 +370,25 @@ def _load_stylesheet(initial_theme: str) -> str:
         "    --splash-grid: rgba(167, 139, 250, 0.07);\n"
         "}\n"
     )
-    css = f"{(FRONTEND_DIR / 'styles' / 'chatbot.css').read_text(encoding='utf-8')}\n{splash_vars}"
+
+
+@lru_cache(maxsize=8)
+def _load_app_stylesheet_raw(
+    css_path: str, css_mtime_ns: int, logo_mtime_ns: int
+) -> str:
+    del css_mtime_ns, logo_mtime_ns
+    return f"{Path(css_path).read_text(encoding='utf-8')}\n{_splash_vars_css()}"
+
+
+def _load_stylesheet(initial_theme: str) -> str:
+    """Load chatbot.css with local splash logo, animated scene, and dark rules."""
+    css_path = FRONTEND_DIR / "styles" / "chatbot.css"
+    logo_path = FRONTEND_DIR / "assets" / "bavatino-wordmark.png"
+    css = _load_app_stylesheet_raw(
+        str(css_path),
+        css_path.stat().st_mtime_ns,
+        logo_path.stat().st_mtime_ns,
+    )
     if initial_theme == "dark":
         css = css.replace(
             ':root[data-theme="dark"]',
@@ -364,6 +400,894 @@ def _load_stylesheet(initial_theme: str) -> str:
     return css
 
 
+def _find_rehype_raw_asset(static_dir: str) -> str | None:
+    js_dir = Path(static_dir) / "static" / "js"
+    if not js_dir.is_dir():
+        return None
+    for candidate in sorted(js_dir.glob("rehype-raw.*.js")):
+        return f"./static/js/{candidate.name}"
+    return None
+
+
+def build_boot_css() -> str:
+    """Return compact pre-paint CSS injected into <head> before React boots."""
+    return (
+        ":root {\n"
+        "    --canvas: #F4F2F8;\n"
+        "    --text: #22143D;\n"
+        "    --brand-purple: #7C3AED;\n"
+        "    --brand-cyan: #38BDF8;\n"
+        "}\n"
+        ':root[data-theme="dark"], body[data-theme="dark"] {\n'
+        "    --canvas: #120E1B;\n"
+        "    --text: #F5F0FF;\n"
+        "    --brand-purple: #A78BFA;\n"
+        "    --brand-cyan: #67D4FF;\n"
+        "    color-scheme: dark;\n"
+        "}\n"
+        f"{_splash_vars_css()}"
+        "html, body, #root, [data-testid=\"stApp\"], "
+        "[data-testid=\"stAppViewContainer\"], .stMain, "
+        "[data-testid=\"stAppScrollToBottomContainer\"], "
+        "[data-testid=\"stMainBlockContainer\"], "
+        "[data-testid=\"stBottom\"], [data-testid=\"stBottom\"] > div {\n"
+        "    background: var(--canvas) !important;\n"
+        "    color: var(--text) !important;\n"
+        "}\n"
+        "html::before, html::after {\n"
+        '    content: "";\n'
+        "    position: fixed;\n"
+        "    pointer-events: none;\n"
+        "    transition: opacity 240ms ease, visibility 240ms ease;\n"
+        "}\n"
+        "html::before {\n"
+        "    inset: 0;\n"
+        "    z-index: 999998;\n"
+        "    background:\n"
+        "        var(--splash-scene) no-repeat center / min(720px, 94vw) auto,\n"
+        "        linear-gradient(to right, var(--splash-grid) 1px, transparent 1px) 0 0 / 36px 36px,\n"
+        "        linear-gradient(to bottom, var(--splash-grid) 1px, transparent 1px) 0 0 / 36px 36px,\n"
+        "        var(--canvas);\n"
+        "    animation: bavatino-splash-fallback 300ms ease 3.5s forwards;\n"
+        "}\n"
+        "html::after {\n"
+        "    inset: 0;\n"
+        "    z-index: 999999;\n"
+        "    width: min(260px, 46vw);\n"
+        "    height: 88px;\n"
+        "    margin: auto;\n"
+        "    background: linear-gradient(135deg, #A855F7 0%, var(--brand-purple) 35%, #3B82F6 68%, var(--brand-cyan) 100%);\n"
+        "    -webkit-mask-image: var(--splash-logo);\n"
+        "    -webkit-mask-repeat: no-repeat;\n"
+        "    -webkit-mask-position: center;\n"
+        "    -webkit-mask-size: contain;\n"
+        "    mask-image: var(--splash-logo);\n"
+        "    mask-repeat: no-repeat;\n"
+        "    mask-position: center;\n"
+        "    mask-size: contain;\n"
+        "    animation: bavatino-logo-pulse 1.2s ease-in-out infinite, bavatino-splash-fallback 300ms ease 3.5s forwards;\n"
+        "}\n"
+        'html[data-bavatino-ready="true"]::before, '
+        'html[data-bavatino-ready="true"]::after {\n'
+        "    opacity: 0;\n"
+        "    visibility: hidden;\n"
+        "    animation: none;\n"
+        "}\n"
+        "[data-testid=\"stSkeleton\"] {\n"
+        "    display: none !important;\n"
+        "    visibility: hidden !important;\n"
+        "    opacity: 0 !important;\n"
+        "}\n"
+        "#MainMenu, [data-testid=\"stMainMenu\"], footer, "
+        "[data-testid=\"stAppDeployButton\"], .stAppDeployButton, "
+        ".stDeployButton, [data-testid=\"stToolbarActionButton\"] {\n"
+        "    display: none !important;\n"
+        "}\n"
+        'html:not([data-bavatino-ready="true"]) [data-testid="stHeader"], '
+        'html:not([data-bavatino-ready="true"]) [data-testid="stToolbar"], '
+        'html:not([data-bavatino-ready="true"]) [data-testid="stStatusWidget"], '
+        'html:not([data-bavatino-ready="true"]) .st-key-theme_toggle_toolbar, '
+        'html:not([data-bavatino-ready="true"]) .st-key-open_upload_popup, '
+        'html:not([data-bavatino-ready="true"]) [data-testid="stBottom"], '
+        'html:not([data-bavatino-ready="true"]) [data-testid="stSidebar"], '
+        'html:not([data-bavatino-ready="true"]) [data-testid="stSidebarCollapsedControl"], '
+        'html:not([data-bavatino-ready="true"]) [data-testid="stExpandSidebarButton"] {\n'
+        "    opacity: 0 !important;\n"
+        "    visibility: hidden !important;\n"
+        "    pointer-events: none !important;\n"
+        "}\n"
+        "@keyframes bavatino-logo-pulse {\n"
+        "    0%, 100% { opacity: 0.78; transform: scale(0.97); filter: drop-shadow(0 0 12px rgba(124, 58, 237, 0.25)); }\n"
+        "    50% { opacity: 1; transform: scale(1.04); filter: drop-shadow(0 0 24px rgba(56, 189, 248, 0.45)); }\n"
+        "}\n"
+        "@keyframes bavatino-splash-fallback {\n"
+        "    to { opacity: 0; visibility: hidden; }\n"
+        "}\n"
+        "@media (prefers-reduced-motion: reduce) {\n"
+        "    html::before, html::after { transition: none; animation: none; }\n"
+        "}\n"
+    )
+
+
+def _safe_style_content(css: str) -> str:
+    return css.replace("</style", "<\\/style").replace("</STYLE", "<\\/STYLE")
+
+
+def _safe_script_content(js: str) -> str:
+    return js.replace("</script", "<\\/script").replace("</SCRIPT", "<\\/SCRIPT")
+
+
+def build_browser_bridge_script(api_url: str = API_URL) -> str:
+    """Return host-document JavaScript bridge (no iframe, no window.parent)."""
+    return """
+(function() {
+    const win = window;
+    const doc = document;
+    const ttsApiUrl = __API_URL__;
+    let lastActiveChatId = undefined;
+    let readyScheduled = false;
+    let readyApplied = doc.documentElement.dataset.bavatinoReady === 'true';
+
+    const MATERIAL_FALLBACK_SIGNS = {
+        keyboard_double_arrow_right: '»',
+        keyboard_double_arrow_left: '«',
+        keyboard_arrow_down: '▾',
+        keyboard_arrow_right: '▸',
+        keyboard_arrow_up: '▴',
+        close: '×',
+        dark_mode: '☾',
+        light_mode: '☀',
+        attach_file: '+',
+        comment: '+',
+        search: '⌕',
+        check: '✓',
+        error: '!',
+        warning: '!',
+        info: 'i',
+    };
+
+    function replaceUnloadedMaterialIcons() {
+        const fontLoaded = !doc.fonts
+            || doc.fonts.check('16px "Material Symbols Rounded"');
+        doc.querySelectorAll('[data-testid="stIconMaterial"]').forEach(el => {
+            if (!el.dataset.materialName) {
+                const raw = (el.textContent || '').trim();
+                if (raw) el.dataset.materialName = raw;
+            }
+            const name = el.dataset.materialName;
+            if (!name) return;
+            if (fontLoaded) {
+                if (el.textContent !== name) el.textContent = name;
+            } else {
+                const fallback = MATERIAL_FALLBACK_SIGNS[name]
+                    || name.charAt(0).toUpperCase();
+                if (el.textContent !== fallback) el.textContent = fallback;
+            }
+        });
+    }
+
+    function syncThemeControl() {
+        const dark = doc.documentElement.dataset.theme === 'dark';
+        const themeLabel = dark
+            ? 'Switch to light mode' : 'Switch to dark mode';
+        doc.querySelectorAll('.st-key-theme_toggle_toolbar button').forEach(button => {
+            if (button.getAttribute('aria-label') !== themeLabel) {
+                button.setAttribute('aria-label', themeLabel);
+            }
+            if (button.getAttribute('title') !== themeLabel) {
+                button.setAttribute('title', themeLabel);
+            }
+            const icon = button.querySelector('[data-testid="stIconMaterial"]');
+            const name = dark ? 'light_mode' : 'dark_mode';
+            if (icon && icon.textContent !== name) icon.textContent = name;
+        });
+        doc.querySelectorAll('.st-key-open_upload_popup button').forEach(button => {
+            if (button.getAttribute('aria-label') !== 'Upload documents') {
+                button.setAttribute('aria-label', 'Upload documents');
+            }
+            if (button.getAttribute('title') !== 'Upload documents') {
+                button.setAttribute('title', 'Upload documents');
+            }
+        });
+    }
+
+    function applyTheme(theme) {
+        doc.documentElement.dataset.theme = theme;
+        if (doc.body) doc.body.dataset.theme = theme;
+        win.localStorage.setItem('bavatino-theme', theme);
+        doc.cookie = `bavatino-theme=${theme}; path=/; max-age=31536000; SameSite=Lax`;
+        syncThemeControl();
+    }
+
+    const savedTheme = doc.documentElement.dataset.theme
+        || win.localStorage.getItem('bavatino-theme')
+        || 'light';
+    applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
+
+    if (win.__bavatinoThemeToggleHandler) {
+        doc.body.removeEventListener(
+            'click', win.__bavatinoThemeToggleHandler, true
+        );
+    }
+    win.__bavatinoThemeToggleHandler = (event) => {
+        const button = event.target.closest?.(
+            '.st-key-theme_toggle_toolbar button'
+        );
+        if (!button) return;
+        event.preventDefault();
+        event.stopPropagation();
+        event.stopImmediatePropagation();
+        doc.body.dataset.themeReady = 'true';
+        applyTheme(doc.documentElement.dataset.theme === 'dark'
+            ? 'light' : 'dark');
+    };
+    doc.body.addEventListener(
+        'click', win.__bavatinoThemeToggleHandler, true
+    );
+    doc.body.dataset.bavatinoThemeToggleBound = 'true';
+
+    const TTS_BASE_SPEED = 0.9;
+    const TTS_DEFAULT_SPEED = 0.9;
+    const TTS_SPEED_STORAGE_KEY = 'bavatino-tts-speed-v2';
+    const TTS_SPEED_STEPS = [0.75, 0.9, 1, 1.25, 1.5, 1.75, 2];
+    const TTS_SEEK_SECONDS = 10;
+
+    function readSavedTtsSpeed() {
+        const raw = Number(win.localStorage.getItem(TTS_SPEED_STORAGE_KEY));
+        return TTS_SPEED_STEPS.includes(raw) ? raw : TTS_DEFAULT_SPEED;
+    }
+
+    const ttsState = win.__bavatinoTtsState || (
+        win.__bavatinoTtsState = {
+            audio: null,
+            controller: null,
+            activeText: null,
+            activeChatId: null,
+            isPaused: false,
+            speed: readSavedTtsSpeed(),
+            errorTimers: new WeakMap(),
+            cache: new Map(),
+        }
+    );
+    if (!TTS_SPEED_STEPS.includes(ttsState.speed)) {
+        ttsState.speed = readSavedTtsSpeed();
+    }
+    if (typeof ttsState.isPaused !== 'boolean') {
+        ttsState.isPaused = false;
+    }
+
+    const TTS_LABELS = {
+        idle: 'Listen to answer',
+        loading: 'Loading audio\\u2026 Click to cancel',
+        playing: 'Pause reading',
+        paused: 'Resume reading',
+        error: 'Retry reading answer',
+    };
+
+    function formatTtsSpeed(speed) {
+        return `${speed}x`;
+    }
+
+    function applyPlaybackRate(audio, speed) {
+        if (!audio) return;
+        audio.playbackRate = speed / TTS_BASE_SPEED;
+        if ('preservesPitch' in audio) audio.preservesPitch = true;
+        if ('mozPreservesPitch' in audio) audio.mozPreservesPitch = true;
+        if ('webkitPreservesPitch' in audio) audio.webkitPreservesPitch = true;
+    }
+
+    function syncSpeedButtons() {
+        const speedLabel = formatTtsSpeed(ttsState.speed);
+        const ariaLabel = `Voice speed ${speedLabel}`;
+        doc.querySelectorAll('.tts-speed-btn').forEach(button => {
+            if (button.textContent !== speedLabel) {
+                button.textContent = speedLabel;
+            }
+            if (button.getAttribute('aria-label') !== ariaLabel) {
+                button.setAttribute('aria-label', ariaLabel);
+            }
+        });
+    }
+
+    function setTtsPlayerState(player, nextState, message = '') {
+        if (!player) return;
+        const prevTimer = ttsState.errorTimers.get(player);
+        if (prevTimer) {
+            win.clearTimeout(prevTimer);
+            ttsState.errorTimers.delete(player);
+        }
+        player.dataset.ttsState = nextState;
+        const statusEl = player.querySelector('.tts-status-label');
+        if (statusEl && statusEl.textContent !== message) {
+            statusEl.textContent = message;
+        }
+        const button = player.querySelector('.tts-play-btn');
+        if (button) {
+            const label = TTS_LABELS[nextState] || TTS_LABELS.idle;
+            if (button.getAttribute('aria-label') !== label) {
+                button.setAttribute('aria-label', label);
+            }
+            if (button.getAttribute('title') !== label) {
+                button.setAttribute('title', label);
+            }
+        }
+    }
+
+    function stopTts() {
+        if (ttsState.controller) {
+            const ctrl = ttsState.controller;
+            ttsState.controller = null;
+            ctrl.abort();
+        }
+        if (ttsState.audio) {
+            const audio = ttsState.audio;
+            ttsState.audio = null;
+            audio.onended = null;
+            audio.onerror = null;
+            audio.pause();
+            audio.src = '';
+        }
+        ttsState.isPaused = false;
+        ttsState.activeText = null;
+        doc.querySelectorAll(
+            '.tts-player[data-tts-state="playing"], '
+            + '.tts-player[data-tts-state="paused"], '
+            + '.tts-player[data-tts-state="loading"]'
+        ).forEach(player => setTtsPlayerState(player, 'idle', ''));
+    }
+
+    function showTtsError(player, message) {
+        if (!player) return;
+        setTtsPlayerState(player, 'error', message || 'Audio unavailable');
+        const timer = win.setTimeout(() => {
+            ttsState.errorTimers.delete(player);
+            if (player.dataset.ttsState === 'error') {
+                setTtsPlayerState(player, 'idle', '');
+            }
+        }, 3500);
+        ttsState.errorTimers.set(player, timer);
+    }
+
+    function seekTts(deltaSeconds) {
+        if (!ttsState.audio) return;
+        const current = Number.isFinite(ttsState.audio.currentTime)
+            ? ttsState.audio.currentTime : 0;
+        let next = Math.max(0, current + deltaSeconds);
+        if (
+            Number.isFinite(ttsState.audio.duration)
+            && ttsState.audio.duration > 0
+        ) {
+            next = Math.min(ttsState.audio.duration, next);
+        }
+        ttsState.audio.currentTime = next;
+    }
+
+    function ensureTtsControls() {
+        doc.querySelectorAll('.tts-player').forEach(player => {
+            const playBtn = player.querySelector('.tts-play-btn');
+            if (!playBtn) return;
+            let controls = player.querySelector('.tts-controls');
+            if (!controls) {
+                controls = doc.createElement('div');
+                controls.className = 'tts-controls';
+                player.appendChild(controls);
+            }
+            let speedBtn = controls.querySelector('.tts-speed-btn')
+                || player.querySelector('.tts-speed-btn');
+            if (!speedBtn) {
+                speedBtn = doc.createElement('button');
+                speedBtn.type = 'button';
+                speedBtn.className = 'tts-speed-btn';
+                speedBtn.title = 'Change voice speed';
+                const label = formatTtsSpeed(ttsState.speed);
+                speedBtn.textContent = label;
+                speedBtn.setAttribute('aria-label', `Voice speed ${label}`);
+            }
+            let rewindBtn = controls.querySelector('.tts-rewind-btn')
+                || player.querySelector('.tts-rewind-btn');
+            if (!rewindBtn) {
+                rewindBtn = doc.createElement('button');
+                rewindBtn.type = 'button';
+                rewindBtn.className = 'tts-rewind-btn';
+                rewindBtn.title = 'Rewind 10 seconds';
+                rewindBtn.setAttribute('aria-label', 'Rewind 10 seconds');
+                const icon = doc.createElement('span');
+                icon.className = 'tts-rewind-icon';
+                icon.setAttribute('aria-hidden', 'true');
+                rewindBtn.appendChild(icon);
+            }
+            let forwardBtn = controls.querySelector('.tts-forward-btn')
+                || player.querySelector('.tts-forward-btn');
+            if (!forwardBtn) {
+                forwardBtn = doc.createElement('button');
+                forwardBtn.type = 'button';
+                forwardBtn.className = 'tts-forward-btn';
+                forwardBtn.title = 'Forward 10 seconds';
+                forwardBtn.setAttribute('aria-label', 'Forward 10 seconds');
+                const icon = doc.createElement('span');
+                icon.className = 'tts-forward-icon';
+                icon.setAttribute('aria-hidden', 'true');
+                forwardBtn.appendChild(icon);
+            }
+            let stopBtn = controls.querySelector('.tts-stop-btn')
+                || player.querySelector('.tts-stop-btn');
+            if (!stopBtn) {
+                stopBtn = doc.createElement('button');
+                stopBtn.type = 'button';
+                stopBtn.className = 'tts-stop-btn';
+                stopBtn.title = 'Stop';
+                stopBtn.setAttribute('aria-label', 'Stop reading');
+                const icon = doc.createElement('span');
+                icon.className = 'tts-stop-icon';
+                icon.setAttribute('aria-hidden', 'true');
+                stopBtn.appendChild(icon);
+            }
+            if (
+                controls.children.length !== 5
+                || controls.children[0] !== speedBtn
+                || controls.children[1] !== rewindBtn
+                || controls.children[2] !== forwardBtn
+                || controls.children[3] !== stopBtn
+                || controls.children[4] !== playBtn
+            ) {
+                controls.appendChild(speedBtn);
+                controls.appendChild(rewindBtn);
+                controls.appendChild(forwardBtn);
+                controls.appendChild(stopBtn);
+                controls.appendChild(playBtn);
+            }
+        });
+    }
+
+    function syncTtsButtons() {
+        ensureTtsControls();
+        syncSpeedButtons();
+        if (!ttsState.activeText) return;
+        const desiredState = ttsState.controller
+            ? 'loading'
+            : (ttsState.audio ? (ttsState.isPaused ? 'paused' : 'playing') : null);
+        if (!desiredState) return;
+        doc.querySelectorAll('.tts-play-btn').forEach(button => {
+            if ((button.dataset.ttsText || '').trim() !== ttsState.activeText) {
+                return;
+            }
+            const player = button.closest('.tts-player');
+            if (player && player.dataset.ttsState !== desiredState) {
+                setTtsPlayerState(player, desiredState, '');
+            }
+        });
+    }
+
+    function playTtsUrl(player, text, objectUrl) {
+        const audio = new win.Audio(objectUrl);
+        ttsState.audio = audio;
+        ttsState.activeText = text;
+        ttsState.isPaused = false;
+        applyPlaybackRate(audio, ttsState.speed);
+        setTtsPlayerState(player, 'playing', '');
+        syncSpeedButtons();
+        audio.onended = () => {
+            if (ttsState.audio === audio) stopTts();
+        };
+        audio.onerror = () => {
+            if (ttsState.audio === audio) {
+                stopTts();
+                showTtsError(player, 'Playback failed');
+            }
+        };
+        audio.play().catch(() => {
+            if (ttsState.audio === audio) {
+                stopTts();
+                showTtsError(player, 'Playback blocked');
+            }
+        });
+    }
+
+    function syncActiveChatFromDom() {
+        const marker = doc.querySelector('.bavatino-bridge-state[data-active-chat-id]');
+        if (!marker) return;
+        const activeChatId = marker.getAttribute('data-active-chat-id') || '';
+        if (activeChatId === lastActiveChatId) return;
+        const prevChatId = lastActiveChatId;
+        lastActiveChatId = activeChatId;
+        if (prevChatId !== undefined && ttsState.activeChatId !== (activeChatId || null)) {
+            stopTts();
+        }
+        ttsState.activeChatId = activeChatId || null;
+        const url = new URL(win.location.href);
+        if (activeChatId) {
+            win.localStorage.setItem('bavatino-active-chat', activeChatId);
+            if (url.searchParams.get('chat_id') !== activeChatId) {
+                url.searchParams.set('chat_id', activeChatId);
+                win.history.replaceState(null, '', url);
+            }
+        } else {
+            win.localStorage.removeItem('bavatino-active-chat');
+            if (url.searchParams.has('chat_id')) {
+                url.searchParams.delete('chat_id');
+                win.history.replaceState(null, '', url);
+            }
+        }
+    }
+
+    if (win.__bavatinoTtsClickHandler) {
+        doc.body.removeEventListener(
+            'click', win.__bavatinoTtsClickHandler, true
+        );
+    }
+    win.__bavatinoTtsClickHandler = async (event) => {
+        const rewindBtn = event.target.closest?.('.tts-rewind-btn');
+        if (rewindBtn) {
+            event.preventDefault();
+            event.stopPropagation();
+            seekTts(-TTS_SEEK_SECONDS);
+            return;
+        }
+        const forwardBtn = event.target.closest?.('.tts-forward-btn');
+        if (forwardBtn) {
+            event.preventDefault();
+            event.stopPropagation();
+            seekTts(TTS_SEEK_SECONDS);
+            return;
+        }
+        const stopBtn = event.target.closest?.('.tts-stop-btn');
+        if (stopBtn) {
+            event.preventDefault();
+            event.stopPropagation();
+            stopTts();
+            return;
+        }
+        const speedBtn = event.target.closest?.('.tts-speed-btn');
+        if (speedBtn) {
+            event.preventDefault();
+            event.stopPropagation();
+            const idx = TTS_SPEED_STEPS.indexOf(ttsState.speed);
+            ttsState.speed = TTS_SPEED_STEPS[(idx + 1) % TTS_SPEED_STEPS.length];
+            win.localStorage.setItem(
+                TTS_SPEED_STORAGE_KEY, String(ttsState.speed)
+            );
+            if (ttsState.audio) {
+                applyPlaybackRate(ttsState.audio, ttsState.speed);
+            }
+            syncSpeedButtons();
+            return;
+        }
+        const button = event.target.closest?.('.tts-play-btn');
+        if (!button) return;
+        const player = button.closest('.tts-player');
+        const text = (button.dataset.ttsText || '').trim();
+        if (!player || !text) return;
+        event.preventDefault();
+        event.stopPropagation();
+        if (player.dataset.ttsState === 'loading') {
+            stopTts();
+            return;
+        }
+        if (
+            player.dataset.ttsState === 'playing'
+            && ttsState.audio
+            && ttsState.activeText === text
+        ) {
+            ttsState.audio.pause();
+            ttsState.isPaused = true;
+            setTtsPlayerState(player, 'paused', '');
+            return;
+        }
+        if (
+            player.dataset.ttsState === 'paused'
+            && ttsState.audio
+            && ttsState.activeText === text
+        ) {
+            applyPlaybackRate(ttsState.audio, ttsState.speed);
+            ttsState.isPaused = false;
+            setTtsPlayerState(player, 'playing', '');
+            ttsState.audio.play().catch(() => {
+                stopTts();
+                showTtsError(player, 'Playback blocked');
+            });
+            return;
+        }
+        stopTts();
+        ttsState.activeText = text;
+        if (ttsState.cache.has(text)) {
+            playTtsUrl(player, text, ttsState.cache.get(text));
+            return;
+        }
+        const controller = new AbortController();
+        ttsState.controller = controller;
+        setTtsPlayerState(player, 'loading', '');
+        try {
+            const response = await fetch(`${ttsApiUrl}/tts`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ text, speed: TTS_BASE_SPEED }),
+                signal: controller.signal,
+            });
+            if (ttsState.controller !== controller) return;
+            if (!response.ok) {
+                let detail = 'Audio unavailable';
+                try {
+                    const payload = await response.json();
+                    if (payload && payload.detail) detail = payload.detail;
+                } catch (_err) {}
+                ttsState.controller = null;
+                ttsState.activeText = null;
+                showTtsError(player, detail);
+                return;
+            }
+            const blob = await response.blob();
+            if (ttsState.controller !== controller) return;
+            ttsState.controller = null;
+            const objectUrl = win.URL.createObjectURL(blob);
+            ttsState.cache.set(text, objectUrl);
+            if (ttsState.cache.size > 20) {
+                const oldestKey = ttsState.cache.keys().next().value;
+                const oldestUrl = ttsState.cache.get(oldestKey);
+                ttsState.cache.delete(oldestKey);
+                if (oldestUrl) win.URL.revokeObjectURL(oldestUrl);
+            }
+            playTtsUrl(player, text, objectUrl);
+        } catch (err) {
+            if (err && err.name === 'AbortError') return;
+            if (ttsState.controller === controller) {
+                ttsState.controller = null;
+                ttsState.activeText = null;
+                showTtsError(player, 'Cannot reach TTS service');
+            }
+        }
+    };
+    doc.body.addEventListener(
+        'click', win.__bavatinoTtsClickHandler, true
+    );
+
+    function fillChatInput(text) {
+        const textarea = doc.querySelector(
+            '[data-testid="stChatInputTextArea"], '
+            + '[data-testid="stChatInput"] textarea'
+        );
+        if (!textarea || textarea.disabled) return false;
+        const descriptor = win.HTMLTextAreaElement
+            && Object.getOwnPropertyDescriptor(
+                win.HTMLTextAreaElement.prototype,
+                'value'
+            );
+        if (descriptor && typeof descriptor.set === 'function') {
+            descriptor.set.call(textarea, text);
+        } else {
+            textarea.value = text;
+        }
+        if (
+            textarea._valueTracker
+            && typeof textarea._valueTracker.setValue === 'function'
+        ) {
+            textarea._valueTracker.setValue(text === '' ? ' ' : '');
+        }
+        textarea.dispatchEvent(
+            new win.Event('input', { bubbles: true })
+        );
+        textarea.dispatchEvent(
+            new win.Event('change', { bubbles: true })
+        );
+        textarea.focus();
+        try {
+            textarea.setSelectionRange(text.length, text.length);
+        } catch (_err) {}
+        return true;
+    }
+
+    if (win.__bavatinoReuseClickHandler) {
+        doc.body.removeEventListener(
+            'click', win.__bavatinoReuseClickHandler, true
+        );
+    }
+    win.__bavatinoReuseClickHandler = (event) => {
+        const button = event.target.closest?.('.user-reuse-btn');
+        if (!button) return;
+        const question = button.dataset.reuseQuestion || '';
+        if (!question.trim()) return;
+        event.preventDefault();
+        event.stopPropagation();
+        fillChatInput(question);
+        win.navigator?.clipboard?.writeText?.(question)
+            ?.catch?.(() => {});
+        button.dataset.reuseState = 'copied';
+        if (button.__reuseTimer) {
+            win.clearTimeout(button.__reuseTimer);
+        }
+        button.__reuseTimer = win.setTimeout(() => {
+            delete button.dataset.reuseState;
+            button.__reuseTimer = null;
+        }, 1100);
+    };
+    doc.body.addEventListener(
+        'click', win.__bavatinoReuseClickHandler, true
+    );
+
+    function positionWelcome() {
+        if (!doc.querySelector('.main-header')) return;
+        const main = doc.querySelector('.stMain');
+        if (main) main.scrollTop = 0;
+    }
+
+    function syncDefaultSidebarState() {
+        const mode = win.innerWidth <= 768 ? 'mobile' : 'desktop';
+        if (win.__bavatinoSidebarBreakpoint === mode) return;
+        const sidebar = doc.querySelector('[data-testid="stSidebar"]');
+        if (!sidebar) return;
+        win.__bavatinoSidebarBreakpoint = mode;
+        const expanded = sidebar.getAttribute('aria-expanded') === 'true';
+        if (mode === 'mobile' && expanded) {
+            const collapseBtn = doc.querySelector(
+                '[data-testid="stSidebarCollapseButton"] button'
+            );
+            if (collapseBtn) collapseBtn.click();
+        } else if (mode === 'desktop' && !expanded) {
+            const expandBtn = doc.querySelector(
+                '[data-testid="stExpandSidebarButton"] button, '
+                + '[data-testid="stSidebarCollapsedControl"] button, '
+                + '[data-testid="stExpandSidebarButton"]'
+            );
+            if (expandBtn) expandBtn.click();
+        }
+    }
+
+    function markReadyWhenMounted() {
+        if (readyApplied || readyScheduled) return;
+        const hasBridgeOrChrome = Boolean(
+            doc.querySelector('.bavatino-bridge-state')
+            || (
+                doc.querySelector('.st-key-theme_toggle_toolbar button')
+                && doc.querySelector('[data-testid="stChatInput"]')
+            )
+        );
+        const hasBrand = Boolean(doc.querySelector('.brand-logo-wrap'));
+        const hasSkeleton = Boolean(doc.querySelector('[data-testid="stSkeleton"]'));
+        if (!hasBridgeOrChrome || !hasBrand || hasSkeleton) return;
+        readyScheduled = true;
+        alignComposerControls();
+        win.requestAnimationFrame(() => {
+            win.requestAnimationFrame(() => {
+                readyApplied = true;
+                doc.documentElement.dataset.bavatinoReady = 'true';
+                positionWelcome();
+            });
+        });
+    }
+
+    function alignComposerControls() {
+        syncActiveChatFromDom();
+        syncThemeControl();
+        replaceUnloadedMaterialIcons();
+        syncDefaultSidebarState();
+        syncTtsButtons();
+        const submitBtn = doc.querySelector(
+            '[data-testid="stChatInputSubmitButton"]'
+        );
+        const stopWrap = doc.querySelector('.st-key-stop_request');
+        if (submitBtn && stopWrap) {
+            const rect = submitBtn.getBoundingClientRect();
+            if (rect.width && rect.height) {
+                stopWrap.style.position = 'fixed';
+                stopWrap.style.top = (rect.top + rect.height / 2) + 'px';
+                stopWrap.style.left = (rect.left + rect.width / 2) + 'px';
+                stopWrap.style.right = 'auto';
+                stopWrap.style.bottom = 'auto';
+                stopWrap.style.transform = 'translate(-50%, -50%)';
+                stopWrap.style.margin = '0';
+                stopWrap.style.zIndex = '102';
+            }
+        }
+        const drawer = doc.querySelector('.st-key-knowledge_upload_drawer');
+        const sidebarForDrawer = doc.querySelector('[data-testid="stSidebar"]');
+        if (drawer && sidebarForDrawer) {
+            const sidebarRect = sidebarForDrawer.getBoundingClientRect();
+            const left = sidebarRect.width > 0 && sidebarRect.right > 0
+                ? Math.round(sidebarRect.right) : 0;
+            const leftPx = left + 'px';
+            const widthPx = Math.max(win.innerWidth - left, 0) + 'px';
+            if (drawer.style.left !== leftPx) drawer.style.left = leftPx;
+            if (drawer.style.width !== widthPx) drawer.style.width = widthPx;
+        }
+        markReadyWhenMounted();
+    }
+
+    win.__bavatinoReady = markReadyWhenMounted;
+    const observer = new MutationObserver(alignComposerControls);
+    observer.observe(doc.body, { childList: true, subtree: true });
+    const resizeObserver = new ResizeObserver(alignComposerControls);
+    resizeObserver.observe(doc.body);
+    const sidebarEl = doc.querySelector('[data-testid="stSidebar"]');
+    if (sidebarEl) resizeObserver.observe(sidebarEl);
+    win.addEventListener('resize', alignComposerControls);
+    win.__stopBtnCleanup?.();
+    win.__stopBtnCleanup = function() {
+        observer.disconnect();
+        resizeObserver.disconnect();
+        win.removeEventListener('resize', alignComposerControls);
+    };
+    alignComposerControls();
+    doc.fonts?.ready?.then(replaceUnloadedMaterialIcons);
+    positionWelcome();
+    const timer = win.setInterval(positionWelcome, 100);
+    win.setTimeout(() => win.clearInterval(timer), 2500);
+    win.setTimeout(() => {
+        readyApplied = true;
+        doc.documentElement.dataset.bavatinoReady = 'true';
+    }, 3500);
+})();
+""".replace("__API_URL__", json.dumps(api_url))
+
+
+def build_boot_html(initial_theme: str = "light") -> str:
+    """Build Streamlit's index.html with pre-paint boot CSS, app CSS, and bridge JS."""
+    theme = "dark" if initial_theme == "dark" else "light"
+    static_dir = file_util.get_static_dir()
+    html = (Path(static_dir) / "index.html").read_text(encoding="utf-8")
+    favicon_path = FRONTEND_DIR / "assets" / "favicon_io" / "favicon-32x32.png"
+    favicon_data_uri = _read_png_data_uri_raw(
+        str(favicon_path), favicon_path.stat().st_mtime_ns
+    )
+    rehype_raw_href = _find_rehype_raw_asset(static_dir)
+    preload_tag = (
+        f'<link rel="modulepreload" href="{rehype_raw_href}" crossorigin />\n    '
+        if rehype_raw_href
+        else ""
+    )
+    boot_js = (
+        "(function(){"
+        "var theme=document.documentElement.dataset.theme||'light';"
+        "try{"
+        "var stored=window.localStorage.getItem('bavatino-theme');"
+        "if(stored==='dark'||stored==='light')theme=stored;"
+        "}catch(_e){}"
+        "document.documentElement.dataset.theme=theme;"
+        "document.cookie='bavatino-theme='+theme+'; path=/; max-age=31536000; SameSite=Lax';"
+        "try{"
+        "var savedChatId=window.localStorage.getItem('bavatino-active-chat');"
+        "var url=new URL(window.location.href);"
+        "if(savedChatId&&!url.searchParams.has('chat_id')){"
+        "url.searchParams.set('chat_id',savedChatId);"
+        "window.history.replaceState(null,'',url);"
+        "}"
+        "}catch(_e){}"
+        "window.setTimeout(function(){"
+        "document.documentElement.dataset.bavatinoReady='true';"
+        "},3500);"
+        "})();"
+    )
+    head_injection = (
+        f"{preload_tag}"
+        f'<script id="bavatino-boot-js">{_safe_script_content(boot_js)}</script>\n    '
+        f'<style id="bavatino-boot-css">{_safe_style_content(build_boot_css())}</style>\n  '
+    )
+    css_path = FRONTEND_DIR / "styles" / "chatbot.css"
+    logo_path = FRONTEND_DIR / "assets" / "bavatino-wordmark.png"
+    app_css = _load_app_stylesheet_raw(
+        str(css_path),
+        css_path.stat().st_mtime_ns,
+        logo_path.stat().st_mtime_ns,
+    )
+    body_injection = (
+        f'\n    <style id="bavatino-app-css">{_safe_style_content(app_css)}</style>'
+        f'\n    <script id="bavatino-bridge-js">{_safe_script_content(build_browser_bridge_script(API_URL))}</script>\n  '
+    )
+    html = html.replace('<html lang="en">', f'<html lang="en" data-theme="{theme}">', 1)
+    html = html.replace("<title>Streamlit</title>", "<title>Bavatino - Let's Talk</title>", 1)
+    html = html.replace(
+        '<link rel="shortcut icon" href="./favicon.png" />',
+        f'<link id="bavatino-favicon" rel="icon" type="image/png" href="{favicon_data_uri}" />',
+        1,
+    )
+    html = html.replace("</head>", f"{head_injection}</head>", 1)
+    html = html.replace(
+        "<body>",
+        f'<body data-theme="{theme}"><script>document.body.dataset.theme=document.documentElement.dataset.theme||\'light\';</script>',
+        1,
+    )
+    html = html.replace("</body>", f"{body_injection}</body>", 1)
+    return html
+
+
 def configure_page() -> None:
     st.set_page_config(
         page_title="Bavatino - Let's Talk",
@@ -371,6 +1295,8 @@ def configure_page() -> None:
         layout="wide",
         initial_sidebar_state=_initial_sidebar_state(),
     )
+    if is_asgi_boot():
+        return
     initial_theme = _initial_theme()
     st.markdown(
         f"<style>{_load_stylesheet(initial_theme)}</style>",
@@ -410,6 +1336,19 @@ def configure_page() -> None:
 
 
 def render_browser_bridge() -> None:
+    active_chat_id = st.session_state.current_chat_id or ""
+    if active_chat_id:
+        st.query_params["chat_id"] = active_chat_id
+    else:
+        st.query_params.pop("chat_id", None)
+    if is_asgi_boot():
+        st.markdown(
+            f'<span class="bavatino-bridge-state" '
+            f'data-active-chat-id="{escape(active_chat_id, quote=True)}" '
+            f'aria-hidden="true"></span>',
+            unsafe_allow_html=True,
+        )
+        return
     components.html(
         """
         <script>
