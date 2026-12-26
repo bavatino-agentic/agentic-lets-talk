@@ -24,7 +24,7 @@ from src.frontend.components.ui import build_boot_html
 
 
 async def _serve_boot_html(request: Request) -> HTMLResponse:
-    theme = "dark" if request.cookies.get("bavatino-theme") == "dark" else "light"
+    theme = "dark" if request.cookies.get("bavatini-theme") == "dark" else "light"
     return HTMLResponse(
         build_boot_html(theme),
         headers={"Cache-Control": "no-cache"},
@@ -41,7 +41,7 @@ def build_boot_routes() -> list[Route]:
 if get_script_run_ctx() is not None:
     render_app()
 else:
-    os.environ["BAVATINO_ASGI_BOOT"] = "1"
+    os.environ["BAVATINI_ASGI_BOOT"] = "1"
     app = App(
         Path(__file__).resolve().with_name("app.py"),
         routes=build_boot_routes(),

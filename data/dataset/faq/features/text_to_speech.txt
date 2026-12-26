@@ -1,6 +1,6 @@
 # Let's Talk — Text-to-Speech (Voice Playback)
 
-Bavatino includes built-in Text-to-Speech (TTS) powered by Microsoft Edge Neural Voices (`EdgeTTSProvider` via `edge-tts`) so users can listen to assistant answers directly inside the chat interface or through the `POST /tts` API.
+Bavatini includes built-in Text-to-Speech (TTS) powered by Microsoft Edge Neural Voices (`EdgeTTSProvider` via `edge-tts`) so users can listen to assistant answers directly inside the chat interface or through the `POST /tts` API.
 
 ## Chat Voice Playback Controls
 
@@ -16,7 +16,7 @@ Bavatino includes built-in Text-to-Speech (TTS) powered by Microsoft Edge Neural
 
 ## Main-Content Speech Filtering
 
-To keep listening focused and natural, Bavatino cleans each answer before sending it to the TTS service:
+To keep listening focused and natural, Bavatini cleans each answer before sending it to the TTS service:
 
 - Excludes `Source:` citation lines and confidence metadata.
 - Excludes introductory transition, lead-in, and assumption-framing sentences (for example, lines like `"Key points to remember... include:"`, `"Here is the passage for..."`, or `"Assuming..."`) when followed by the main answer content.
