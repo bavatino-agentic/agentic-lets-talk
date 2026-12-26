@@ -26,7 +26,7 @@ def request_store():
 
 def is_asgi_boot() -> bool:
     """Return True when served through the Starlette ASGI boot wrapper."""
-    return os.environ.get("BAVATINO_ASGI_BOOT") == "1"
+    return os.environ.get("BAVATINI_ASGI_BOOT") == "1"
 
 
 @lru_cache(maxsize=32)
@@ -82,7 +82,7 @@ def _initial_theme() -> str:
     try:
         return (
             "dark"
-            if st.context.cookies.get("bavatino-theme") == "dark"
+            if st.context.cookies.get("bavatini-theme") == "dark"
             else "light"
         )
     except Exception:
@@ -352,7 +352,7 @@ def _splash_scene_data_uri(dark: bool) -> str:
 
 
 def _splash_vars_css() -> str:
-    logo_path = FRONTEND_DIR / "assets" / "bavatino-wordmark.png"
+    logo_path = FRONTEND_DIR / "assets" / "bavatini-wordmark.png"
     logo_wordmark = _read_png_data_uri_raw(
         str(logo_path), logo_path.stat().st_mtime_ns
     )
@@ -383,7 +383,7 @@ def _load_app_stylesheet_raw(
 def _load_stylesheet(initial_theme: str) -> str:
     """Load chatbot.css with local splash logo, animated scene, and dark rules."""
     css_path = FRONTEND_DIR / "styles" / "chatbot.css"
-    logo_path = FRONTEND_DIR / "assets" / "bavatino-wordmark.png"
+    logo_path = FRONTEND_DIR / "assets" / "bavatini-wordmark.png"
     css = _load_app_stylesheet_raw(
         str(css_path),
         css_path.stat().st_mtime_ns,
@@ -448,7 +448,7 @@ def build_boot_css() -> str:
         "        linear-gradient(to right, var(--splash-grid) 1px, transparent 1px) 0 0 / 36px 36px,\n"
         "        linear-gradient(to bottom, var(--splash-grid) 1px, transparent 1px) 0 0 / 36px 36px,\n"
         "        var(--canvas);\n"
-        "    animation: bavatino-splash-fallback 300ms ease 3.5s forwards;\n"
+        "    animation: bavatini-splash-fallback 300ms ease 3.5s forwards;\n"
         "}\n"
         "html::after {\n"
         "    inset: 0;\n"
@@ -465,10 +465,10 @@ def build_boot_css() -> str:
         "    mask-repeat: no-repeat;\n"
         "    mask-position: center;\n"
         "    mask-size: contain;\n"
-        "    animation: bavatino-logo-pulse 1.2s ease-in-out infinite, bavatino-splash-fallback 300ms ease 3.5s forwards;\n"
+        "    animation: bavatini-logo-pulse 1.2s ease-in-out infinite, bavatini-splash-fallback 300ms ease 3.5s forwards;\n"
         "}\n"
-        'html[data-bavatino-ready="true"]::before, '
-        'html[data-bavatino-ready="true"]::after {\n'
+        'html[data-bavatini-ready="true"]::before, '
+        'html[data-bavatini-ready="true"]::after {\n'
         "    opacity: 0;\n"
         "    visibility: hidden;\n"
         "    animation: none;\n"
@@ -483,24 +483,24 @@ def build_boot_css() -> str:
         ".stDeployButton, [data-testid=\"stToolbarActionButton\"] {\n"
         "    display: none !important;\n"
         "}\n"
-        'html:not([data-bavatino-ready="true"]) [data-testid="stHeader"], '
-        'html:not([data-bavatino-ready="true"]) [data-testid="stToolbar"], '
-        'html:not([data-bavatino-ready="true"]) [data-testid="stStatusWidget"], '
-        'html:not([data-bavatino-ready="true"]) .st-key-theme_toggle_toolbar, '
-        'html:not([data-bavatino-ready="true"]) .st-key-open_upload_popup, '
-        'html:not([data-bavatino-ready="true"]) [data-testid="stBottom"], '
-        'html:not([data-bavatino-ready="true"]) [data-testid="stSidebar"], '
-        'html:not([data-bavatino-ready="true"]) [data-testid="stSidebarCollapsedControl"], '
-        'html:not([data-bavatino-ready="true"]) [data-testid="stExpandSidebarButton"] {\n'
+        'html:not([data-bavatini-ready="true"]) [data-testid="stHeader"], '
+        'html:not([data-bavatini-ready="true"]) [data-testid="stToolbar"], '
+        'html:not([data-bavatini-ready="true"]) [data-testid="stStatusWidget"], '
+        'html:not([data-bavatini-ready="true"]) .st-key-theme_toggle_toolbar, '
+        'html:not([data-bavatini-ready="true"]) .st-key-open_upload_popup, '
+        'html:not([data-bavatini-ready="true"]) [data-testid="stBottom"], '
+        'html:not([data-bavatini-ready="true"]) [data-testid="stSidebar"], '
+        'html:not([data-bavatini-ready="true"]) [data-testid="stSidebarCollapsedControl"], '
+        'html:not([data-bavatini-ready="true"]) [data-testid="stExpandSidebarButton"] {\n'
         "    opacity: 0 !important;\n"
         "    visibility: hidden !important;\n"
         "    pointer-events: none !important;\n"
         "}\n"
-        "@keyframes bavatino-logo-pulse {\n"
+        "@keyframes bavatini-logo-pulse {\n"
         "    0%, 100% { opacity: 0.78; transform: scale(0.97); filter: drop-shadow(0 0 12px rgba(124, 58, 237, 0.25)); }\n"
         "    50% { opacity: 1; transform: scale(1.04); filter: drop-shadow(0 0 24px rgba(56, 189, 248, 0.45)); }\n"
         "}\n"
-        "@keyframes bavatino-splash-fallback {\n"
+        "@keyframes bavatini-splash-fallback {\n"
         "    to { opacity: 0; visibility: hidden; }\n"
         "}\n"
         "@media (prefers-reduced-motion: reduce) {\n"
@@ -526,7 +526,7 @@ def build_browser_bridge_script(api_url: str = API_URL) -> str:
     const ttsApiUrl = __API_URL__;
     let lastActiveChatId = undefined;
     let readyScheduled = false;
-    let readyApplied = doc.documentElement.dataset.bavatinoReady === 'true';
+    let readyApplied = doc.documentElement.dataset.bavatiniReady === 'true';
 
     const MATERIAL_FALLBACK_SIGNS = {
         keyboard_double_arrow_right: '»',
@@ -594,22 +594,22 @@ def build_browser_bridge_script(api_url: str = API_URL) -> str:
     function applyTheme(theme) {
         doc.documentElement.dataset.theme = theme;
         if (doc.body) doc.body.dataset.theme = theme;
-        win.localStorage.setItem('bavatino-theme', theme);
-        doc.cookie = `bavatino-theme=${theme}; path=/; max-age=31536000; SameSite=Lax`;
+        win.localStorage.setItem('bavatini-theme', theme);
+        doc.cookie = `bavatini-theme=${theme}; path=/; max-age=31536000; SameSite=Lax`;
         syncThemeControl();
     }
 
     const savedTheme = doc.documentElement.dataset.theme
-        || win.localStorage.getItem('bavatino-theme')
+        || win.localStorage.getItem('bavatini-theme')
         || 'light';
     applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
 
-    if (win.__bavatinoThemeToggleHandler) {
+    if (win.__bavatiniThemeToggleHandler) {
         doc.body.removeEventListener(
-            'click', win.__bavatinoThemeToggleHandler, true
+            'click', win.__bavatiniThemeToggleHandler, true
         );
     }
-    win.__bavatinoThemeToggleHandler = (event) => {
+    win.__bavatiniThemeToggleHandler = (event) => {
         const button = event.target.closest?.(
             '.st-key-theme_toggle_toolbar button'
         );
@@ -622,13 +622,13 @@ def build_browser_bridge_script(api_url: str = API_URL) -> str:
             ? 'light' : 'dark');
     };
     doc.body.addEventListener(
-        'click', win.__bavatinoThemeToggleHandler, true
+        'click', win.__bavatiniThemeToggleHandler, true
     );
-    doc.body.dataset.bavatinoThemeToggleBound = 'true';
+    doc.body.dataset.bavatiniThemeToggleBound = 'true';
 
     const TTS_BASE_SPEED = 0.9;
     const TTS_DEFAULT_SPEED = 0.9;
-    const TTS_SPEED_STORAGE_KEY = 'bavatino-tts-speed-v2';
+    const TTS_SPEED_STORAGE_KEY = 'bavatini-tts-speed-v2';
     const TTS_SPEED_STEPS = [0.75, 0.9, 1, 1.25, 1.5, 1.75, 2];
     const TTS_SEEK_SECONDS = 10;
 
@@ -637,8 +637,8 @@ def build_browser_bridge_script(api_url: str = API_URL) -> str:
         return TTS_SPEED_STEPS.includes(raw) ? raw : TTS_DEFAULT_SPEED;
     }
 
-    const ttsState = win.__bavatinoTtsState || (
-        win.__bavatinoTtsState = {
+    const ttsState = win.__bavatiniTtsState || (
+        win.__bavatiniTtsState = {
             audio: null,
             controller: null,
             activeText: null,
@@ -884,7 +884,7 @@ def build_browser_bridge_script(api_url: str = API_URL) -> str:
     }
 
     function syncActiveChatFromDom() {
-        const marker = doc.querySelector('.bavatino-bridge-state[data-active-chat-id]');
+        const marker = doc.querySelector('.bavatini-bridge-state[data-active-chat-id]');
         if (!marker) return;
         const activeChatId = marker.getAttribute('data-active-chat-id') || '';
         if (activeChatId === lastActiveChatId) return;
@@ -896,13 +896,13 @@ def build_browser_bridge_script(api_url: str = API_URL) -> str:
         ttsState.activeChatId = activeChatId || null;
         const url = new URL(win.location.href);
         if (activeChatId) {
-            win.localStorage.setItem('bavatino-active-chat', activeChatId);
+            win.localStorage.setItem('bavatini-active-chat', activeChatId);
             if (url.searchParams.get('chat_id') !== activeChatId) {
                 url.searchParams.set('chat_id', activeChatId);
                 win.history.replaceState(null, '', url);
             }
         } else {
-            win.localStorage.removeItem('bavatino-active-chat');
+            win.localStorage.removeItem('bavatini-active-chat');
             if (url.searchParams.has('chat_id')) {
                 url.searchParams.delete('chat_id');
                 win.history.replaceState(null, '', url);
@@ -910,12 +910,12 @@ def build_browser_bridge_script(api_url: str = API_URL) -> str:
         }
     }
 
-    if (win.__bavatinoTtsClickHandler) {
+    if (win.__bavatiniTtsClickHandler) {
         doc.body.removeEventListener(
-            'click', win.__bavatinoTtsClickHandler, true
+            'click', win.__bavatiniTtsClickHandler, true
         );
     }
-    win.__bavatinoTtsClickHandler = async (event) => {
+    win.__bavatiniTtsClickHandler = async (event) => {
         const rewindBtn = event.target.closest?.('.tts-rewind-btn');
         if (rewindBtn) {
             event.preventDefault();
@@ -1037,7 +1037,7 @@ def build_browser_bridge_script(api_url: str = API_URL) -> str:
         }
     };
     doc.body.addEventListener(
-        'click', win.__bavatinoTtsClickHandler, true
+        'click', win.__bavatiniTtsClickHandler, true
     );
 
     function fillChatInput(text) {
@@ -1075,12 +1075,12 @@ def build_browser_bridge_script(api_url: str = API_URL) -> str:
         return true;
     }
 
-    if (win.__bavatinoReuseClickHandler) {
+    if (win.__bavatiniReuseClickHandler) {
         doc.body.removeEventListener(
-            'click', win.__bavatinoReuseClickHandler, true
+            'click', win.__bavatiniReuseClickHandler, true
         );
     }
-    win.__bavatinoReuseClickHandler = (event) => {
+    win.__bavatiniReuseClickHandler = (event) => {
         const button = event.target.closest?.('.user-reuse-btn');
         if (!button) return;
         const question = button.dataset.reuseQuestion || '';
@@ -1100,7 +1100,7 @@ def build_browser_bridge_script(api_url: str = API_URL) -> str:
         }, 1100);
     };
     doc.body.addEventListener(
-        'click', win.__bavatinoReuseClickHandler, true
+        'click', win.__bavatiniReuseClickHandler, true
     );
 
     function positionWelcome() {
@@ -1111,10 +1111,10 @@ def build_browser_bridge_script(api_url: str = API_URL) -> str:
 
     function syncDefaultSidebarState() {
         const mode = win.innerWidth <= 768 ? 'mobile' : 'desktop';
-        if (win.__bavatinoSidebarBreakpoint === mode) return;
+        if (win.__bavatiniSidebarBreakpoint === mode) return;
         const sidebar = doc.querySelector('[data-testid="stSidebar"]');
         if (!sidebar) return;
-        win.__bavatinoSidebarBreakpoint = mode;
+        win.__bavatiniSidebarBreakpoint = mode;
         const expanded = sidebar.getAttribute('aria-expanded') === 'true';
         if (mode === 'mobile' && expanded) {
             const collapseBtn = doc.querySelector(
@@ -1134,7 +1134,7 @@ def build_browser_bridge_script(api_url: str = API_URL) -> str:
     function markReadyWhenMounted() {
         if (readyApplied || readyScheduled) return;
         const hasBridgeOrChrome = Boolean(
-            doc.querySelector('.bavatino-bridge-state')
+            doc.querySelector('.bavatini-bridge-state')
             || (
                 doc.querySelector('.st-key-theme_toggle_toolbar button')
                 && doc.querySelector('[data-testid="stChatInput"]')
@@ -1148,7 +1148,7 @@ def build_browser_bridge_script(api_url: str = API_URL) -> str:
         win.requestAnimationFrame(() => {
             win.requestAnimationFrame(() => {
                 readyApplied = true;
-                doc.documentElement.dataset.bavatinoReady = 'true';
+                doc.documentElement.dataset.bavatiniReady = 'true';
                 positionWelcome();
             });
         });
@@ -1191,7 +1191,7 @@ def build_browser_bridge_script(api_url: str = API_URL) -> str:
         markReadyWhenMounted();
     }
 
-    win.__bavatinoReady = markReadyWhenMounted;
+    win.__bavatiniReady = markReadyWhenMounted;
     const observer = new MutationObserver(alignComposerControls);
     observer.observe(doc.body, { childList: true, subtree: true });
     const resizeObserver = new ResizeObserver(alignComposerControls);
@@ -1212,7 +1212,7 @@ def build_browser_bridge_script(api_url: str = API_URL) -> str:
     win.setTimeout(() => win.clearInterval(timer), 2500);
     win.setTimeout(() => {
         readyApplied = true;
-        doc.documentElement.dataset.bavatinoReady = 'true';
+        doc.documentElement.dataset.bavatiniReady = 'true';
     }, 3500);
 })();
 """.replace("__API_URL__", json.dumps(api_url))
@@ -1237,13 +1237,13 @@ def build_boot_html(initial_theme: str = "light") -> str:
         "(function(){"
         "var theme=document.documentElement.dataset.theme||'light';"
         "try{"
-        "var stored=window.localStorage.getItem('bavatino-theme');"
+        "var stored=window.localStorage.getItem('bavatini-theme');"
         "if(stored==='dark'||stored==='light')theme=stored;"
         "}catch(_e){}"
         "document.documentElement.dataset.theme=theme;"
-        "document.cookie='bavatino-theme='+theme+'; path=/; max-age=31536000; SameSite=Lax';"
+        "document.cookie='bavatini-theme='+theme+'; path=/; max-age=31536000; SameSite=Lax';"
         "try{"
-        "var savedChatId=window.localStorage.getItem('bavatino-active-chat');"
+        "var savedChatId=window.localStorage.getItem('bavatini-active-chat');"
         "var url=new URL(window.location.href);"
         "if(savedChatId&&!url.searchParams.has('chat_id')){"
         "url.searchParams.set('chat_id',savedChatId);"
@@ -1251,31 +1251,31 @@ def build_boot_html(initial_theme: str = "light") -> str:
         "}"
         "}catch(_e){}"
         "window.setTimeout(function(){"
-        "document.documentElement.dataset.bavatinoReady='true';"
+        "document.documentElement.dataset.bavatiniReady='true';"
         "},3500);"
         "})();"
     )
     head_injection = (
         f"{preload_tag}"
-        f'<script id="bavatino-boot-js">{_safe_script_content(boot_js)}</script>\n    '
-        f'<style id="bavatino-boot-css">{_safe_style_content(build_boot_css())}</style>\n  '
+        f'<script id="bavatini-boot-js">{_safe_script_content(boot_js)}</script>\n    '
+        f'<style id="bavatini-boot-css">{_safe_style_content(build_boot_css())}</style>\n  '
     )
     css_path = FRONTEND_DIR / "styles" / "chatbot.css"
-    logo_path = FRONTEND_DIR / "assets" / "bavatino-wordmark.png"
+    logo_path = FRONTEND_DIR / "assets" / "bavatini-wordmark.png"
     app_css = _load_app_stylesheet_raw(
         str(css_path),
         css_path.stat().st_mtime_ns,
         logo_path.stat().st_mtime_ns,
     )
     body_injection = (
-        f'\n    <style id="bavatino-app-css">{_safe_style_content(app_css)}</style>'
-        f'\n    <script id="bavatino-bridge-js">{_safe_script_content(build_browser_bridge_script(API_URL))}</script>\n  '
+        f'\n    <style id="bavatini-app-css">{_safe_style_content(app_css)}</style>'
+        f'\n    <script id="bavatini-bridge-js">{_safe_script_content(build_browser_bridge_script(API_URL))}</script>\n  '
     )
     html = html.replace('<html lang="en">', f'<html lang="en" data-theme="{theme}">', 1)
-    html = html.replace("<title>Streamlit</title>", "<title>Bavatino - Let's Talk</title>", 1)
+    html = html.replace("<title>Streamlit</title>", "<title>Bavatini - Let's Talk</title>", 1)
     html = html.replace(
         '<link rel="shortcut icon" href="./favicon.png" />',
-        f'<link id="bavatino-favicon" rel="icon" type="image/png" href="{favicon_data_uri}" />',
+        f'<link id="bavatini-favicon" rel="icon" type="image/png" href="{favicon_data_uri}" />',
         1,
     )
     html = html.replace("</head>", f"{head_injection}</head>", 1)
@@ -1290,7 +1290,7 @@ def build_boot_html(initial_theme: str = "light") -> str:
 
 def configure_page() -> None:
     st.set_page_config(
-        page_title="Bavatino - Let's Talk",
+        page_title="Bavatini - Let's Talk",
         page_icon=FRONTEND_DIR / "assets" / "favicon_io" / "favicon-32x32.png",
         layout="wide",
         initial_sidebar_state=_initial_sidebar_state(),
@@ -1309,25 +1309,25 @@ def configure_page() -> None:
         <script>
         (function() {{
             const parentWin = window.parent;
-            const theme = parentWin.localStorage.getItem('bavatino-theme') === 'dark'
+            const theme = parentWin.localStorage.getItem('bavatini-theme') === 'dark'
                 ? 'dark' : 'light';
             parentWin.document.documentElement.dataset.theme = theme;
             if (parentWin.document.body) parentWin.document.body.dataset.theme = theme;
-            parentWin.document.cookie = `bavatino-theme=${{theme}}; path=/; max-age=31536000; SameSite=Lax`;
-            const favicon = parentWin.document.getElementById('bavatino-favicon')
+            parentWin.document.cookie = `bavatini-theme=${{theme}}; path=/; max-age=31536000; SameSite=Lax`;
+            const favicon = parentWin.document.getElementById('bavatini-favicon')
                 || parentWin.document.createElement('link');
-            favicon.id = 'bavatino-favicon';
+            favicon.id = 'bavatini-favicon';
             favicon.rel = 'icon';
             favicon.type = 'image/png';
             favicon.href = '{favicon_data_uri}';
             parentWin.document.head.appendChild(favicon);
-            const savedChatId = parentWin.localStorage.getItem('bavatino-active-chat');
+            const savedChatId = parentWin.localStorage.getItem('bavatini-active-chat');
             const url = new URL(parentWin.location.href);
             if (savedChatId && !url.searchParams.has('chat_id')) {{
                 url.searchParams.set('chat_id', savedChatId);
                 parentWin.location.replace(url);
             }}
-            parentWin.__bavatinoReady?.();
+            parentWin.__bavatiniReady?.();
         }})();
         </script>
         """,
@@ -1343,7 +1343,7 @@ def render_browser_bridge() -> None:
         st.query_params.pop("chat_id", None)
     if is_asgi_boot():
         st.markdown(
-            f'<span class="bavatino-bridge-state" '
+            f'<span class="bavatini-bridge-state" '
             f'data-active-chat-id="{escape(active_chat_id, quote=True)}" '
             f'aria-hidden="true"></span>',
             unsafe_allow_html=True,
@@ -1358,12 +1358,12 @@ def render_browser_bridge() -> None:
             const activeChatId = __ACTIVE_CHAT_ID__;
             const ttsApiUrl = __API_URL__;
             if (activeChatId) {
-                parentWin.localStorage.setItem('bavatino-active-chat', activeChatId);
+                parentWin.localStorage.setItem('bavatini-active-chat', activeChatId);
                 const url = new URL(parentWin.location.href);
                 url.searchParams.set('chat_id', activeChatId);
                 parentWin.history.replaceState(null, '', url);
             } else {
-                parentWin.localStorage.removeItem('bavatino-active-chat');
+                parentWin.localStorage.removeItem('bavatini-active-chat');
                 const url = new URL(parentWin.location.href);
                 url.searchParams.delete('chat_id');
                 parentWin.history.replaceState(null, '', url);
@@ -1431,20 +1431,20 @@ def render_browser_bridge() -> None:
             function applyTheme(theme) {
                 doc.documentElement.dataset.theme = theme;
                 doc.body.dataset.theme = theme;
-                parentWin.localStorage.setItem('bavatino-theme', theme);
-                doc.cookie = `bavatino-theme=${theme}; path=/; max-age=31536000; SameSite=Lax`;
+                parentWin.localStorage.setItem('bavatini-theme', theme);
+                doc.cookie = `bavatini-theme=${theme}; path=/; max-age=31536000; SameSite=Lax`;
                 syncThemeControl();
             }
             const savedTheme = doc.documentElement.dataset.theme
-                || parentWin.localStorage.getItem('bavatino-theme')
+                || parentWin.localStorage.getItem('bavatini-theme')
                 || 'light';
             applyTheme(savedTheme === 'dark' ? 'dark' : 'light');
-            if (parentWin.__bavatinoThemeToggleHandler) {
+            if (parentWin.__bavatiniThemeToggleHandler) {
                 doc.body.removeEventListener(
-                    'click', parentWin.__bavatinoThemeToggleHandler, true
+                    'click', parentWin.__bavatiniThemeToggleHandler, true
                 );
             }
-            parentWin.__bavatinoThemeToggleHandler = (event) => {
+            parentWin.__bavatiniThemeToggleHandler = (event) => {
                 const button = event.target.closest?.(
                     '.st-key-theme_toggle_toolbar button'
                 );
@@ -1457,20 +1457,20 @@ def render_browser_bridge() -> None:
                     ? 'light' : 'dark');
             };
             doc.body.addEventListener(
-                'click', parentWin.__bavatinoThemeToggleHandler, true
+                'click', parentWin.__bavatiniThemeToggleHandler, true
             );
-            doc.body.dataset.bavatinoThemeToggleBound = 'true';
+            doc.body.dataset.bavatiniThemeToggleBound = 'true';
             const TTS_BASE_SPEED = 0.9;
             const TTS_DEFAULT_SPEED = 0.9;
-            const TTS_SPEED_STORAGE_KEY = 'bavatino-tts-speed-v2';
+            const TTS_SPEED_STORAGE_KEY = 'bavatini-tts-speed-v2';
             const TTS_SPEED_STEPS = [0.75, 0.9, 1, 1.25, 1.5, 1.75, 2];
             const TTS_SEEK_SECONDS = 10;
             function readSavedTtsSpeed() {
                 const raw = Number(parentWin.localStorage.getItem(TTS_SPEED_STORAGE_KEY));
                 return TTS_SPEED_STEPS.includes(raw) ? raw : TTS_DEFAULT_SPEED;
             }
-            const ttsState = parentWin.__bavatinoTtsState || (
-                parentWin.__bavatinoTtsState = {
+            const ttsState = parentWin.__bavatiniTtsState || (
+                parentWin.__bavatiniTtsState = {
                     audio: null,
                     controller: null,
                     activeText: null,
@@ -1707,12 +1707,12 @@ def render_browser_bridge() -> None:
                 stopTts();
                 ttsState.activeChatId = activeChatId;
             }
-            if (parentWin.__bavatinoTtsClickHandler) {
+            if (parentWin.__bavatiniTtsClickHandler) {
                 doc.body.removeEventListener(
-                    'click', parentWin.__bavatinoTtsClickHandler, true
+                    'click', parentWin.__bavatiniTtsClickHandler, true
                 );
             }
-            parentWin.__bavatinoTtsClickHandler = async (event) => {
+            parentWin.__bavatiniTtsClickHandler = async (event) => {
                 const rewindBtn = event.target.closest?.('.tts-rewind-btn');
                 if (rewindBtn) {
                     event.preventDefault();
@@ -1834,7 +1834,7 @@ def render_browser_bridge() -> None:
                 }
             };
             doc.body.addEventListener(
-                'click', parentWin.__bavatinoTtsClickHandler, true
+                'click', parentWin.__bavatiniTtsClickHandler, true
             );
             function fillChatInput(text) {
                 const textarea = doc.querySelector(
@@ -1870,12 +1870,12 @@ def render_browser_bridge() -> None:
                 } catch (_err) {}
                 return true;
             }
-            if (parentWin.__bavatinoReuseClickHandler) {
+            if (parentWin.__bavatiniReuseClickHandler) {
                 doc.body.removeEventListener(
-                    'click', parentWin.__bavatinoReuseClickHandler, true
+                    'click', parentWin.__bavatiniReuseClickHandler, true
                 );
             }
-            parentWin.__bavatinoReuseClickHandler = (event) => {
+            parentWin.__bavatiniReuseClickHandler = (event) => {
                 const button = event.target.closest?.('.user-reuse-btn');
                 if (!button) return;
                 const question = button.dataset.reuseQuestion || '';
@@ -1895,7 +1895,7 @@ def render_browser_bridge() -> None:
                 }, 1100);
             };
             doc.body.addEventListener(
-                'click', parentWin.__bavatinoReuseClickHandler, true
+                'click', parentWin.__bavatiniReuseClickHandler, true
             );
             function positionWelcome() {
                 if (!doc.querySelector('.main-header')) return;
@@ -1904,10 +1904,10 @@ def render_browser_bridge() -> None:
             }
             function syncDefaultSidebarState() {
                 const mode = parentWin.innerWidth <= 768 ? 'mobile' : 'desktop';
-                if (parentWin.__bavatinoSidebarBreakpoint === mode) return;
+                if (parentWin.__bavatiniSidebarBreakpoint === mode) return;
                 const sidebar = doc.querySelector('[data-testid="stSidebar"]');
                 if (!sidebar) return;
-                parentWin.__bavatinoSidebarBreakpoint = mode;
+                parentWin.__bavatiniSidebarBreakpoint = mode;
                 const expanded = sidebar.getAttribute('aria-expanded') === 'true';
                 if (mode === 'mobile' && expanded) {
                     const collapseBtn = doc.querySelector(
@@ -1974,7 +1974,7 @@ def render_browser_bridge() -> None:
             doc.fonts?.ready?.then(replaceUnloadedMaterialIcons);
             parentWin.requestAnimationFrame(() => {
                 alignComposerControls();
-                doc.documentElement.dataset.bavatinoReady = 'true';
+                doc.documentElement.dataset.bavatiniReady = 'true';
             });
             positionWelcome();
             const timer = parentWin.setInterval(positionWelcome, 100);
